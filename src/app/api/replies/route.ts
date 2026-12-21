@@ -4,7 +4,7 @@ import { acceptReply, createReply } from "@/db/queries";
 import { getSessionStudentId, getCurrentStudent } from "@/lib/session";
 import { db } from "@/db";
 import { posts } from "@/db/schema";
-import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
+import { assertSameOrigin, clientKey, rateLimit, readJsonLimited } from "@/lib/api-security";
 import { parseYouTubeId } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +26,7 @@ export async function POST(req: Request) {
   let payload: Body;
   try {
     payload = (await readJsonLimited(req)) as Body;
-  } catch (error) {
-    const securityError = securityErrorResponse(error);
-    if (securityError) return securityError;
+  } catch {
     return NextResponse.json({ error: "بيانات مش مفهومة" }, { status: 400 });
   }
 

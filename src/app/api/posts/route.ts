@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSeed, getBoardStats, getFeed, getSubjectsInUse, getTopStudents, createPost } from "@/db/queries";
 import { getSessionStudentId } from "@/lib/session";
-import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
+import { assertSameOrigin, clientKey, rateLimit, readJsonLimited } from "@/lib/api-security";
 import { parseYouTubeId } from "@/lib/utils";
 import type { PostKind } from "@/db/schema";
 
@@ -26,6 +26,9 @@ const SUBJECTS = [
 ];
 
 export async function GET(req: Request) {
+  if (!rateLimit(clientKey(req, "posts-read"), 120, 60_000)) {
+    return NextResponse.json({ error: "طلبات كتيرة، استنى لحظة" }, { status: 429 });
+  }
   const url = new URL(req.url);
   const kindParam = url.searchParams.get("kind");
   const kind: PostKind | "all" =
@@ -72,9 +75,7 @@ export async function POST(req: Request) {
   let payload: CreateBody;
   try {
     payload = (await readJsonLimited(req)) as CreateBody;
-  } catch (error) {
-    const securityError = securityErrorResponse(error);
-    if (securityError) return securityError;
+  } catch {
     return NextResponse.json({ error: "بيانات مش مفهومة" }, { status: 400 });
   }
 

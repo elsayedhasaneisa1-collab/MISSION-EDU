@@ -2,7 +2,8 @@ import { and, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { adminLogs, posts, replies, sessions, students } from "@/db/schema";
 import { getAllSocialLinks } from "@/db/social";
-import { getAnnouncement, getPointsConfig } from "@/db/points";
+import { getAnnouncement, getPointsConfig, invalidateLeaderboardCache } from "@/db/points";
+import { invalidateBoardCaches } from "@/db/queries";
 import type { AdminLog, AdminOverview, AdminPost, AdminUser } from "@/lib/admin-types";
 
 /** لوحة المالك: كل البيانات والإحصاءات بحد أقصى ثابت عشان ما نحمّلش الداتابيز. */
@@ -121,8 +122,10 @@ export async function setUserStatus(id: string, status: "active" | "suspended"):
     .set({ status })
     .where(and(eq(students.id, id), ne(students.role, "owner")))
     .returning({ id: students.id });
-  if (rows.length > 0 && status === "suspended") {
-    await db.delete(sessions).where(eq(sessions.studentId, id));
+  if (rows.length > 0) {
+    if (status === "suspended") await db.delete(sessions).where(eq(sessions.studentId, id));
+    invalidateBoardCaches();
+    invalidateLeaderboardCache();
   }
   return rows.length > 0;
 }
@@ -141,14 +144,13 @@ export async function updateUser(
   data: { name?: string; grade?: string; governorate?: string; city?: string; gender?: string; avatarKey?: string },
 ): Promise<boolean> {
   const rows = await db.update(students).set(data).where(eq(students.id, id)).returning({ id: students.id });
+  if (rows.length > 0) invalidateLeaderboardCache();
   return rows.length > 0;
 }
 
 export async function setUserPassword(id: string, passwordHash: string): Promise<boolean> {
   const rows = await db.update(students).set({ passwordHash }).where(eq(students.id, id)).returning({ id: students.id });
-  if (rows.length > 0) {
-    await db.delete(sessions).where(eq(sessions.studentId, id));
-  }
+  if (rows.length > 0) await db.delete(sessions).where(eq(sessions.studentId, id));
   return rows.length > 0;
 }
 
@@ -166,6 +168,7 @@ export async function deleteUser(id: string): Promise<boolean> {
     .delete(students)
     .where(and(eq(students.id, id), ne(students.role, "owner")))
     .returning({ id: students.id });
+  if (rows.length > 0) { invalidateBoardCaches(); invalidateLeaderboardCache(); }
   return rows.length > 0;
 }
 
@@ -173,11 +176,13 @@ export async function deleteUser(id: string): Promise<boolean> {
 
 export async function setPostModeration(id: string, moderationStatus: "visible" | "hidden"): Promise<boolean> {
   const rows = await db.update(posts).set({ moderationStatus }).where(eq(posts.id, id)).returning({ id: posts.id });
+  if (rows.length > 0) invalidateBoardCaches();
   return rows.length > 0;
 }
 
 export async function setPostStatus(id: string, status: "open" | "solved"): Promise<boolean> {
   const rows = await db.update(posts).set({ status }).where(eq(posts.id, id)).returning({ id: posts.id });
+  if (rows.length > 0) invalidateBoardCaches();
   return rows.length > 0;
 }
 
@@ -188,10 +193,12 @@ export async function updatePost(id: string, title: string, body: string): Promi
 
 export async function deletePost(id: string): Promise<boolean> {
   const rows = await db.delete(posts).where(eq(posts.id, id)).returning({ id: posts.id });
+  if (rows.length > 0) invalidateBoardCaches();
   return rows.length > 0;
 }
 
 export async function deleteReply(id: string): Promise<boolean> {
   const rows = await db.delete(replies).where(eq(replies.id, id)).returning({ id: replies.id });
+  if (rows.length > 0) invalidateBoardCaches();
   return rows.length > 0;
 }

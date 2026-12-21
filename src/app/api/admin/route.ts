@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireOwner } from "@/lib/session";
-import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
+import { assertSameOrigin, clientKey, rateLimit, readJsonLimited } from "@/lib/api-security";
 import {
   deletePost,
   deleteReply,
@@ -60,9 +60,7 @@ export async function POST(req: Request) {
   let body: Record<string, unknown>;
   try {
     body = (await readJsonLimited<Record<string, unknown>>(req)) ?? {};
-  } catch (error) {
-    const securityError = securityErrorResponse(error);
-    if (securityError) return securityError;
+  } catch {
     return fail("بيانات غير صحيحة");
   }
 

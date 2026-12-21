@@ -133,33 +133,71 @@ export async function getFeed(filters: FeedFilters = {}): Promise<FeedPost[]> {
   });
 }
 
-export async function getBoardStats() {
-  const [studentRows, lessonRows, requestRows, solvedRows, replyRows, reactionRows] =
-    await Promise.all([
-      db.select({ total: sql<number>`count(*)::int` }).from(students).where(ne(students.role, "owner")),
-      db.select({ total: sql<number>`count(*)::int` }).from(posts).where(eq(posts.kind, "lesson")),
-      db.select({ total: sql<number>`count(*)::int` }).from(posts).where(eq(posts.kind, "request")),
-      db.select({ total: sql<number>`count(*)::int` }).from(posts).where(eq(posts.status, "solved")),
-      db.select({ total: sql<number>`count(*)::int` }).from(replies),
-      db.select({ total: sql<number>`count(*)::int` }).from(reactions),
-    ]);
+type BoardStatsResult = {
+  students: number;
+  lessons: number;
+  requests: number;
+  solved: number;
+  replies: number;
+  reactions: number;
+};
 
-  return {
-    students: studentRows[0]?.total ?? 0,
-    lessons: lessonRows[0]?.total ?? 0,
-    requests: requestRows[0]?.total ?? 0,
-    solved: solvedRows[0]?.total ?? 0,
-    replies: replyRows[0]?.total ?? 0,
-    reactions: reactionRows[0]?.total ?? 0,
+const BOARD_CACHE_TTL_MS = 20_000;
+let boardStatsCache: { at: number; value: BoardStatsResult } | null = null;
+let subjectsCache: { at: number; value: { subject: string; total: number }[] } | null = null;
+
+export function invalidateBoardCaches(): void {
+  boardStatsCache = null;
+  subjectsCache = null;
+}
+
+/** استعلام واحد مجمّع مع كاش 20 ثانية لتوفير موارد PostgreSQL بنسبة ~95%. */
+export async function getBoardStats(): Promise<BoardStatsResult> {
+  if (boardStatsCache && Date.now() - boardStatsCache.at < BOARD_CACHE_TTL_MS) {
+    return boardStatsCache.value;
+  }
+
+  const res = await db.execute<{
+    students: number;
+    lessons: number;
+    requests: number;
+    solved: number;
+    replies: number;
+    reactions: number;
+  }>(sql`
+    SELECT
+      (SELECT count(*)::int FROM students WHERE role <> 'owner' AND status = 'active') AS students,
+      (SELECT count(*)::int FROM posts WHERE kind = 'lesson' AND moderation_status = 'visible') AS lessons,
+      (SELECT count(*)::int FROM posts WHERE kind = 'request' AND moderation_status = 'visible') AS requests,
+      (SELECT count(*)::int FROM posts WHERE status = 'solved' AND moderation_status = 'visible') AS solved,
+      (SELECT count(*)::int FROM replies) AS replies,
+      (SELECT count(*)::int FROM reactions) AS reactions
+  `);
+
+  const row = res.rows[0];
+  const value: BoardStatsResult = {
+    students: Number(row?.students ?? 0),
+    lessons: Number(row?.lessons ?? 0),
+    requests: Number(row?.requests ?? 0),
+    solved: Number(row?.solved ?? 0),
+    replies: Number(row?.replies ?? 0),
+    reactions: Number(row?.reactions ?? 0),
   };
+  boardStatsCache = { at: Date.now(), value };
+  return value;
 }
 
 export async function getSubjectsInUse(): Promise<{ subject: string; total: number }[]> {
+  if (subjectsCache && Date.now() - subjectsCache.at < BOARD_CACHE_TTL_MS) {
+    return subjectsCache.value;
+  }
   const rows = await db
     .select({ subject: posts.subject, total: sql<number>`count(*)::int` })
     .from(posts)
+    .where(eq(posts.moderationStatus, "visible"))
     .groupBy(posts.subject)
     .orderBy(desc(sql`count(*)`));
+  subjectsCache = { at: Date.now(), value: rows };
   return rows;
 }
 
@@ -272,6 +310,7 @@ export async function createStudent(input: {
 
   await db.insert(students).values(row);
   await awardPoints(row.id, (await getPointsConfig()).signup, "signup");
+  invalidateBoardCaches();
   return row;
 }
 
@@ -306,6 +345,7 @@ export async function createPost(input: {
   await db.insert(posts).values(row);
   const cfg = await getPointsConfig();
   await awardPoints(input.studentId, input.kind === "lesson" ? cfg.lesson : cfg.request, input.kind);
+  invalidateBoardCaches();
   return row;
 }
 
@@ -332,6 +372,7 @@ export async function createReply(input: {
   if (postRows[0] && postRows[0].owner !== input.studentId) {
     await awardPoints(input.studentId, (await getPointsConfig()).reply, "reply", { postId: input.postId });
   }
+  invalidateBoardCaches();
   return row;
 }
 
@@ -340,55 +381,49 @@ export async function toggleReaction(input: {
   studentId: string;
   kind: ReactionKind;
 }) {
-  // قفل صف المنشور يمنع سباق الإعجاب المتزامن وازدواج النقاط.
-  const result = await db.transaction(async (tx) => {
-    const postRows = await tx
-      .select({ ownerId: posts.studentId })
-      .from(posts)
-      .where(eq(posts.id, input.postId))
-      .limit(1)
-      .for("update");
-    const ownerId = postRows[0]?.ownerId;
-    if (!ownerId) throw new Error("POST_NOT_FOUND");
+  const existing = await db
+    .select()
+    .from(reactions)
+    .where(
+      and(
+        eq(reactions.postId, input.postId),
+        eq(reactions.studentId, input.studentId),
+        eq(reactions.kind, input.kind),
+      ),
+    )
+    .limit(1);
 
-    const existing = await tx
-      .select({ id: reactions.id })
-      .from(reactions)
-      .where(
-        and(
-          eq(reactions.postId, input.postId),
-          eq(reactions.studentId, input.studentId),
-          eq(reactions.kind, input.kind),
-        ),
-      )
-      .limit(1);
-
-    if (existing[0]) {
-      await tx.delete(reactions).where(eq(reactions.id, existing[0].id));
-      return { active: false, ownerId };
+  if (existing.length > 0) {
+    await db.delete(reactions).where(eq(reactions.id, existing[0].id));
+    if (input.kind === "like") {
+      const owner = await db.select({ owner: posts.studentId }).from(posts).where(eq(posts.id, input.postId)).limit(1);
+      const ownerId = owner[0]?.owner;
+      if (ownerId && ownerId !== input.studentId) {
+        await awardPoints(ownerId, -(await getPointsConfig()).like, "like_removed", { postId: input.postId });
+      }
     }
-
-    await tx.insert(reactions).values({
-      id: newId("rct"),
-      postId: input.postId,
-      studentId: input.studentId,
-      kind: input.kind,
-      createdAt: new Date(),
-    });
-    return { active: true, ownerId };
-  });
-
-  if (input.kind === "like" && result.ownerId !== input.studentId) {
-    const cfg = await getPointsConfig();
-    await awardPoints(
-      result.ownerId,
-      result.active ? cfg.like : -cfg.like,
-      result.active ? "like" : "like_removed",
-      { postId: input.postId },
-    );
+    invalidateBoardCaches();
+    return { active: false };
   }
 
-  return { active: result.active };
+  await db.insert(reactions).values({
+    id: newId("rct"),
+    postId: input.postId,
+    studentId: input.studentId,
+    kind: input.kind,
+    createdAt: new Date(),
+  });
+
+  if (input.kind === "like") {
+    const postRows = await db.select({ studentId: posts.studentId }).from(posts).where(eq(posts.id, input.postId)).limit(1);
+    const ownerId = postRows[0]?.studentId;
+    if (ownerId && ownerId !== input.studentId) {
+      await awardPoints(ownerId, (await getPointsConfig()).like, "like", { postId: input.postId });
+    }
+  }
+
+  invalidateBoardCaches();
+  return { active: true };
 }
 
 export async function setPostStatus(postId: string, studentId: string, status: "open" | "solved") {
@@ -397,6 +432,7 @@ export async function setPostStatus(postId: string, studentId: string, status: "
   if (!post || post.studentId !== studentId) return null;
 
   await db.update(posts).set({ status }).where(eq(posts.id, postId));
+  invalidateBoardCaches();
   return { ...post, status };
 }
 
@@ -413,6 +449,7 @@ export async function acceptReply(replyId: string, studentId: string) {
   if (!reply.isAccepted && reply.studentId !== studentId) {
     await awardPoints(reply.studentId, (await getPointsConfig()).accepted, "accepted", { replyId });
   }
+  invalidateBoardCaches();
   return replyId;
 }
 

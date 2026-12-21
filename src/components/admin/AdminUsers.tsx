@@ -1,16 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { MapPin, Shield, Trash2 } from "lucide-react";
 import { PlayerCard } from "@/components/gamification/PlayerCard";
 import { Button } from "@/components/ui/Button";
-import { SelectField } from "@/components/ui/SelectField";
+import { ChoiceCards, PopSelect } from "@/components/ui/PopSelect";
 import type { AdminUser } from "@/lib/admin-types";
 import { AVATARS, avatarGender, levelInfo } from "@/lib/gamification";
-import { GENDERS, GOVERNORATES, REGISTRATION_GRADES } from "@/lib/registration";
+import { GENDERS, GOVERNORATE_ITEMS, GRADE_ITEMS } from "@/lib/registration";
 import type { AdminAct } from "@/components/admin/AdminDashboard";
 
-const field = "min-h-[42px] w-full rounded-btn border-2 border-ink bg-paper px-3 text-[14px] font-semibold text-ink outline-none focus:border-cobalt";
+const field =
+  "min-h-[42px] w-full rounded-btn border-2 border-ink bg-paper px-3 text-[14px] font-semibold text-ink outline-none focus:border-cobalt";
 
 export function AdminUsers({
   users,
@@ -87,7 +88,10 @@ function UserCard({ user, act, busy }: { user: AdminUser; act: AdminAct; busy: s
 
   const savePassword = async () => {
     if (password.length < 8) return;
-    const ok = await act({ action: "setPassword", id: user.id, password }, `تغيير كلمة مرور @${user.handle}؟ كل جلساته هتتقفل.`);
+    const ok = await act(
+      { action: "setPassword", id: user.id, password },
+      `تغيير كلمة مرور @${user.handle}؟ كل جلساته الحالية هتتقفل فوراً.`,
+    );
     if (ok) setPassword("");
   };
 
@@ -108,7 +112,11 @@ function UserCard({ user, act, busy }: { user: AdminUser; act: AdminAct; busy: s
         >
           {user.role === "owner" ? "مالك" : user.role === "moderator" ? "مشرف" : "طالب"}
         </span>
-        <span className={`rounded-full border-2 border-ink px-2.5 py-0.5 text-[11px] font-extrabold ${user.status === "active" ? "bg-lime text-ink" : "bg-vermilion text-ink"}`}>
+        <span
+          className={`rounded-full border-2 border-ink px-2.5 py-0.5 text-[11px] font-extrabold ${
+            user.status === "active" ? "bg-lime text-ink" : "bg-vermilion text-ink"
+          }`}
+        >
           {user.status === "active" ? "نشط" : "موقوف"}
         </span>
       </div>
@@ -118,13 +126,19 @@ function UserCard({ user, act, busy }: { user: AdminUser; act: AdminAct; busy: s
         {user.governorate ? ` · ${user.governorate}` : ""}
       </p>
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button type="button" variant="paper" size="sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
           {open ? "قفل الإدارة" : "إدارة الحساب"}
         </Button>
         {!isOwner ? (
           user.status === "active" ? (
-            <Button type="button" variant="vermilion" size="sm" disabled={isBusy("suspendUser")} onClick={() => act({ action: "suspendUser", id: user.id }, `توقف حساب @${user.handle}؟`)}>
+            <Button
+              type="button"
+              variant="vermilion"
+              size="sm"
+              disabled={isBusy("suspendUser")}
+              onClick={() => act({ action: "suspendUser", id: user.id }, `توقف حساب @${user.handle}؟ جلساته الحالية هتتقفل.`)}
+            >
               إيقاف
             </Button>
           ) : (
@@ -134,23 +148,24 @@ function UserCard({ user, act, busy }: { user: AdminUser; act: AdminAct; busy: s
           )
         ) : null}
         {!isOwner ? (
-          <label className="inline-flex items-center gap-2 text-[12px] font-extrabold text-ink">
-            <span className="sr-only">دور المستخدم</span>
-            <select
+          <div className="min-w-[140px]">
+            <PopSelect
+              sheetTitle={`تغيير دور @${user.handle}`}
               value={user.role}
-              onChange={(e) => act({ action: "setRole", id: user.id, role: e.target.value })}
-              className="min-h-[36px] rounded-full border-2 border-ink bg-paper px-3 text-[12px] font-extrabold"
-            >
-              <option value="student">طالب</option>
-              <option value="moderator">مشرف</option>
-            </select>
-          </label>
+              onChange={(role) => act({ action: "setRole", id: user.id, role })}
+              icon={<Shield className="h-3.5 w-3.5" aria-hidden="true" />}
+              options={[
+                { value: "student", label: "طالب", description: "صلاحيات الطالب العادية" },
+                { value: "moderator", label: "مشرف", description: "مساعدة في التنظيم" },
+              ]}
+            />
+          </div>
         ) : null}
       </div>
 
       {open ? (
         <div className="mt-4 grid gap-5 border-t-2 border-dashed border-ink/20 pt-4">
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,185px)_minmax(0,1fr)]">
             <PlayerCard
               name={form.name}
               handle={user.handle}
@@ -162,7 +177,7 @@ function UserCard({ user, act, busy }: { user: AdminUser; act: AdminAct; busy: s
               streakCount={user.streakCount}
             />
             <form
-              className="grid gap-2.5"
+              className="grid gap-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 act({ action: "updateUser", id: user.id, ...form });
@@ -172,41 +187,57 @@ function UserCard({ user, act, busy }: { user: AdminUser; act: AdminAct; busy: s
                 الاسم
                 <input className={field} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} minLength={3} maxLength={60} required />
               </label>
-              <div className="grid grid-cols-2 gap-2">
-                <SelectField
-                  label="الصف"
-                  value={form.grade}
-                  onChange={(grade) => setForm({ ...form, grade })}
-                  options={REGISTRATION_GRADES.map((grade) => ({ value: grade, label: grade }))}
-                />
-                <SelectField
-                  label="النوع"
-                  value={form.gender}
-                  onChange={(gender) => setForm({ ...form, gender, avatarKey: "" })}
-                  options={GENDERS.map((gender) => ({ value: gender.value, label: gender.label }))}
-                />
-              </div>
-              <SelectField
+
+              <ChoiceCards
+                label="الصف الدراسي"
+                value={form.grade}
+                onChange={(grade) => setForm({ ...form, grade })}
+                columns={3}
+                options={GRADE_ITEMS.map((g) => ({ value: g.value, label: g.label, badge: g.badge }))}
+              />
+
+              <ChoiceCards
+                label="النوع"
+                value={form.gender}
+                onChange={(gender) => setForm({ ...form, gender, avatarKey: "" })}
+                columns={2}
+                options={GENDERS.map((g) => ({ value: g.value, label: g.label, image: g.avatar }))}
+              />
+
+              <PopSelect
                 label="المحافظة"
+                sheetTitle="اختار المحافظة"
                 value={form.governorate}
                 onChange={(governorate) => setForm({ ...form, governorate })}
-                options={GOVERNORATES.map((governorate) => ({ value: governorate, label: governorate }))}
                 searchable
+                searchPlaceholder="ابحث عن المحافظة…"
+                icon={<MapPin className="h-4 w-4" aria-hidden="true" />}
+                options={GOVERNORATE_ITEMS.map((item) => ({
+                  value: item.name,
+                  label: item.name,
+                  group: item.region,
+                  badge: item.region,
+                }))}
               />
-              <SelectField
+
+              <PopSelect
                 label="الأفاتار"
+                sheetTitle="اختار أفاتار الطالب"
                 value={form.avatarKey}
                 onChange={(avatarKey) => setForm({ ...form, avatarKey })}
+                placeholder="تلقائي حسب النوع"
                 options={[
-                  { value: "", label: "— تلقائي حسب النوع —" },
-                  ...avatars.map((avatar) => ({
-                    value: avatar.key,
-                    label: avatar.key,
-                    hint: `يفتح عند المستوى ${avatar.minLevel}`,
+                  { value: "", label: "تلقائي حسب النوع", description: "يرجع للأفاتار الافتراضي" },
+                  ...avatars.map((a) => ({
+                    value: a.key,
+                    label: a.key,
+                    description: `يفتح عند المستوى ${a.minLevel}`,
+                    image: a.src,
+                    badge: `Lv ${a.minLevel}`,
                   })),
                 ]}
-                searchable
               />
+
               <Button type="submit" variant="primary" size="sm" disabled={isBusy("updateUser")}>
                 حفظ البيانات
               </Button>
@@ -217,20 +248,51 @@ function UserCard({ user, act, busy }: { user: AdminUser; act: AdminAct; busy: s
             <div className="grid gap-2 rounded-btn border-2 border-ink/15 bg-cream p-3">
               <p className="font-lalezar text-[15px] text-ink">النقاط</p>
               <div className="grid grid-cols-[minmax(0,110px)_minmax(0,1fr)] gap-2">
-                <input className={field} type="number" inputMode="numeric" step={1} value={points} onChange={(e) => setPoints(e.target.value)} placeholder="+50 أو -20" aria-label="عدد النقاط" />
-                <input className={field} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="السبب (اختياري)" maxLength={80} aria-label="سبب التعديل" />
+                <input
+                  className={field}
+                  type="number"
+                  inputMode="numeric"
+                  step={1}
+                  value={points}
+                  onChange={(e) => setPoints(e.target.value)}
+                  placeholder="+50 أو -20"
+                  aria-label="عدد النقاط"
+                />
+                <input
+                  className={field}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="السبب (اختياري)"
+                  maxLength={80}
+                  aria-label="سبب التعديل"
+                />
               </div>
               <Button type="button" variant="primary" size="sm" disabled={!points || isBusy("adjustPoints")} onClick={applyPoints}>
                 تطبيق على النقاط
               </Button>
-              <Button type="button" variant="paper" size="sm" disabled={isBusy("resetStreak")} onClick={() => act({ action: "resetStreak", id: user.id }, "تصفير الاستريك؟")}>
+              <Button
+                type="button"
+                variant="paper"
+                size="sm"
+                disabled={isBusy("resetStreak")}
+                onClick={() => act({ action: "resetStreak", id: user.id }, `تصفير الاستريك لحساب @${user.handle}؟`)}
+              >
                 تصفير الاستريك
               </Button>
             </div>
 
             <div className="grid gap-2 rounded-btn border-2 border-ink/15 bg-cream p-3">
               <p className="font-lalezar text-[15px] text-ink">كلمة المرور</p>
-              <input className={field} type="password" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="كلمة مرور جديدة (8 حروف+)" autoComplete="new-password" aria-label="كلمة مرور جديدة" />
+              <input
+                className={field}
+                type="password"
+                dir="ltr"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="كلمة مرور جديدة (8 حروف+)"
+                autoComplete="new-password"
+                aria-label="كلمة مرور جديدة"
+              />
               <Button type="button" variant="primary" size="sm" disabled={password.length < 8 || isBusy("setPassword")} onClick={savePassword}>
                 تغيير كلمة المرور
               </Button>
@@ -244,7 +306,12 @@ function UserCard({ user, act, busy }: { user: AdminUser; act: AdminAct; busy: s
                 variant="ink"
                 size="sm"
                 disabled={isBusy("deleteUser")}
-                onClick={() => act({ action: "deleteUser", id: user.id }, `حذف حساب @${user.handle} نهائياً مع كل منشوراته؟ مش هينفع يترجع.`)}
+                onClick={() =>
+                  act(
+                    { action: "deleteUser", id: user.id },
+                    `حذف حساب @${user.handle} نهائياً مع كل منشوراته وردوده؟ لا يمكن التراجع عن الحذف.`,
+                  )
+                }
                 icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
                 iconPosition="start"
               >

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { House, Search } from "lucide-react";
+import { Gamepad2, House, Search } from "lucide-react";
 import { LogoImage } from "@/components/brand/LogoImage";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
@@ -29,6 +29,9 @@ export default function NotFound() {
             </ButtonLink>
             <ButtonLink href="/board" variant="paper" size="md" icon={<Search className="h-4 w-4" />} iconPosition="start">
               لوحة الطلاب
+            </ButtonLink>
+            <ButtonLink href="/game" variant="lime" size="md" icon={<Gamepad2 className="h-4 w-4" />} iconPosition="start">
+              العب أوفلاين
             </ButtonLink>
           </div>
         </section>

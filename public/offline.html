@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#FAF6EE" />
+    <title>MISSION EDU — سبرنت المذاكرة (أوفلاين)</title>
+    <style>
+      :root {
+        --cream: #faf6ee;
+        --butter: #f2e9d8;
+        --paper: #ffffff;
+        --ink: #110e1f;
+        --cobalt: #2447ff;
+        --vermilion: #ff4d2d;
+        --lime: #c9ff3b;
+        --tangerine: #ff9f1c;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: var(--cream);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+        overflow-x: hidden;
+      }
+      body {
+        min-height: 100dvh;
+        background-image: radial-gradient(rgba(17, 14, 31, 0.08) 1.4px, transparent 1.5px);
+        background-size: 22px 22px;
+        padding: 16px 12px 32px;
+      }
+      .wrap { max-width: 800px; margin: 0 auto; }
+      .bar {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+        background: var(--paper); border: 3px solid var(--ink); border-radius: 24px;
+        padding: 12px 14px; box-shadow: 6px 6px 0 var(--ink); margin-bottom: 14px;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; }
+      .logo {
+        width: 44px; height: 44px; border-radius: 14px; border: 2px solid var(--ink);
+        background: var(--cream); padding: 4px; object-fit: contain;
+      }
+      h1 { margin: 0; font-size: 21px; font-weight: 900; line-height: 1.1; }
+      .sub { margin: 2px 0 0; font-size: 12px; font-weight: 700; opacity: 0.72; }
+      .pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+        border-radius: 999px; border: 2px solid var(--ink); font-size: 12px; font-weight: 800;
+        background: var(--vermilion); color: var(--ink);
+      }
+      .pill.online { background: var(--lime); }
+      .icon-btn {
+        height: 40px; min-width: 40px; padding: 0 12px; border-radius: 999px; border: 2px solid var(--ink);
+        background: var(--butter); color: var(--ink); font-weight: 800; font-size: 12px;
+        box-shadow: 3px 3px 0 var(--ink); cursor: pointer;
+      }
+      .icon-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+      .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+      .stat {
+        border: 2px solid var(--ink); border-radius: 16px; padding: 10px 8px; text-align: center;
+        box-shadow: 3px 3px 0 var(--ink); background: var(--paper);
+      }
+      .stat.cobalt { background: var(--cobalt); color: var(--cream); }
+      .stat.lime { background: var(--lime); }
+      .stat small { display: block; font-size: 11px; font-weight: 800; opacity: 0.85; }
+      .stat strong { display: block; font-size: 22px; font-weight: 900; margin-top: 2px; }
+      .stage {
+        position: relative; border: 3px solid var(--ink); border-radius: 28px;
+        overflow: hidden; background: var(--cream); box-shadow: 6px 6px 0 var(--ink);
+      }
+      canvas { display: block; width: 100%; aspect-ratio: 760 / 320; touch-action: none; cursor: pointer; }
+      .overlay {
+        position: absolute; inset: 0; display: grid; place-items: center;
+        background: rgba(17, 14, 31, 0.56); padding: 16px;
+      }
+      .overlay.hidden { display: none; }
+      .card {
+        width: 100%; max-width: 340px; background: var(--cream); border: 3px solid var(--ink);
+        border-radius: 22px; padding: 18px; text-align: center; box-shadow: 6px 6px 0 var(--ink);
+      }
+      .card h2 { margin: 8px 0 4px; font-size: 22px; font-weight: 900; }
+      .card p { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.7; opacity: 0.8; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; width: 100%;
+        min-height: 50px; margin-top: 14px; border-radius: 999px; border: 3px solid var(--ink);
+        background: var(--cobalt); color: var(--cream); font-size: 16px; font-weight: 900;
+        box-shadow: 5px 5px 0 var(--ink); cursor: pointer; text-decoration: none;
+      }
+      .btn:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
+      .controls {
+        margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      }
+      .jump-btn {
+        flex: 1 1 220px; min-height: 56px; border-radius: 999px; border: 3px solid var(--ink);
+        background: var(--lime); color: var(--ink); font-size: 19px; font-weight: 900;
+        box-shadow: 6px 6px 0 var(--ink); cursor: pointer;
+      }
+      .jump-btn:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
+      .retry-btn {
+        display: none; min-height: 46px; padding: 0 18px; border-radius: 999px; border: 3px solid var(--ink);
+        background: var(--cobalt); color: var(--cream); font-size: 14px; font-weight: 900;
+        box-shadow: 4px 4px 0 var(--ink); text-decoration: none; align-items: center; justify-content: center;
+      }
+      .retry-btn.show { display: inline-flex; }
+      .legend { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; font-weight: 800; }
+      .legend span { padding: 4px 10px; border-radius: 999px; border: 2px solid rgba(17,14,31,.25); background: var(--paper); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="bar">
+        <div class="brand">
+          <img class="logo" src="/brand/mission-edu-logo.png" alt="MISSION EDU" onerror="this.style.display='none'" />
+          <div>
+            <h1>سبرنت المذاكرة — MISSION EDU</h1>
+            <p class="sub">مفيش نت دلوقتي؟ اتسلى لحد ما الاتصال يرجع!</p>
+          </div>
+        </div>
+        <div class="pills">
+          <span id="netPill" class="pill">أوفلاين</span>
+          <button id="muteBtn" type="button" class="icon-btn">الصوت: شغال</button>
+          <button id="pauseBtn" type="button" class="icon-btn">إيقاف</button>
+        </div>
+      </header>
+
+      <section class="stats" aria-label="النتيجة">
+        <div class="stat cobalt"><small>النقاط</small><strong id="scoreEl">0</strong></div>
+        <div class="stat"><small>أعلى رقم</small><strong id="bestEl">0</strong></div>
+        <div class="stat lime"><small id="rankSub">الرتبة</small><strong id="rankEl">بداية سبرنت</strong></div>
+      </section>
+
+      <section class="stage">
+        <canvas id="gameCanvas" aria-label="لعبة سبرنت المذاكرة"></canvas>
+        <div id="overlay" class="overlay">
+          <div class="card">
+            <span id="badgeEl" class="pill online">لمسة = قفز · لمستين = قفز مزدوج</span>
+            <h2 id="titleEl">جاهز تبدأ السبرنت؟</h2>
+            <p id="descEl">اقفز فوق الموبايل والسهر والتسويف، ولمّ النجوم والكتب عشان تحطم رقمك القياسي!</p>
+            <button id="startBtn" type="button" class="btn">ابدأ اللعب</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="controls">
+        <button id="jumpBtn" type="button" class="jump-btn">اقفز! (لمسة / Space)</button>
+        <a id="retryBtn" href="/" class="retry-btn">النت رجع! ارجع للمنصة</a>
+        <div class="legend">
+          <span>★ نجمة +15</span>
+          <span>كتاب +35</span>
+          <span>درع = حماية</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var W = 760, H = 320, GROUND = 264, KEY = "mission-edu-dash-best-v1";
+        var canvas = document.getElementById("gameCanvas");
+        var ctx = canvas.getContext("2d");
+        var scoreEl = document.getElementById("scoreEl");
+        var bestEl = document.getElementById("bestEl");
+        var rankEl = document.getElementById("rankEl");
+        var rankSub = document.getElementById("rankSub");
+        var overlay = document.getElementById("overlay");
+        var titleEl = document.getElementById("titleEl");
+        var descEl = document.getElementById("descEl");
+        var badgeEl = document.getElementById("badgeEl");
+        var startBtn = document.getElementById("startBtn");
+        var jumpBtn = document.getElementById("jumpBtn");
+        var muteBtn = document.getElementById("muteBtn");
+        var pauseBtn = document.getElementById("pauseBtn");
+        var netPill = document.getElementById("netPill");
+        var retryBtn = document.getElementById("retryBtn");
+
+        var audioCtx = null, muted = false;
+        function beep(f1, f2, dur, type) {
+          if (muted) return;
+          try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            if (!audioCtx) audioCtx = new AC();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = type || "triangle";
+            o.frequency.setValueAtTime(f1, audioCtx.currentTime);
+            o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), audioCtx.currentTime + (dur || 0.11));
+            g.gain.setValueAtTime(0.11, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (dur || 0.11));
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(); o.stop(audioCtx.currentTime + (dur || 0.11));
+          } catch (e) {}
+        }
+
+        var st = {
+          status: "idle", score: 0, best: 0, speed: 315, combo: 1, comboT: 0,
+          p: { x: 112, y: GROUND, vy: 0, w: 44, h: 52, jumps: 0, shield: false, inv: 0, sq: 1, phase: 0 },
+          obs: [], pks: [], pts: [], fls: [],
+          sT: 1.0, pT: 0.6, gOff: 0,
+          clouds: [{ x: 120, y: 54, s: 0.9 }, { x: 420, y: 82, s: 0.7 }, { x: 660, y: 46, s: 1.05 }]
+        };
+        try { st.best = Number(localStorage.getItem(KEY) || 0) || 0; bestEl.textContent = String(st.best); } catch (e) {}
+
+        function rankName(s) {
+          if (s >= 1000) return "أسطورة الثانوية";
+          if (s >= 600) return "نجم المذاكرة";
+          if (s >= 300) return "متفوّق";
+          if (s >= 120) return "مجتهد";
+          return "بداية سبرنت";
+        }
+        function burst(x, y, c, n) {
+          for (var i = 0; i < (n || 10); i++) {
+            var a = (Math.PI * 2 * i) / (n || 10) + Math.random() * 0.4;
+            var sp = 70 + Math.random() * 165;
+            st.pts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, sz: 4 + Math.random() * 4, c: c, l: 0.55, ml: 0.6 });
+          }
+        }
+        function start() {
+          st.status = "running"; st.score = 0; st.speed = 315; st.combo = 1; st.comboT = 0;
+          st.obs = []; st.pks = []; st.pts = []; st.fls = []; st.sT = 1.0; st.pT = 0.55;
+          st.p = { x: 112, y: GROUND, vy: 0, w: 44, h: 52, jumps: 0, shield: false, inv: 0, sq: 1, phase: 0 };
+          overlay.classList.add("hidden");
+          scoreEl.textContent = "0"; rankEl.textContent = "بداية سبرنت"; rankSub.textContent = "الرتبة";
+          beep(340, 620, 0.14);
+        }
+        function jump() {
+          if (st.status === "idle" || st.status === "over") return start();
+          if (st.status === "paused") { st.status = "running"; overlay.classList.add("hidden"); return; }
+          var p = st.p;
+          if (p.jumps < 2) {
+            p.vy = p.jumps === 0 ? -620 : -555; p.jumps++; p.sq = 1.24;
+            burst(p.x + p.w / 2, p.y, p.jumps === 1 ? "#FAF6EE" : "#C9FF3B", 7);
+            beep(p.jumps === 1 ? 300 : 480, p.jumps === 1 ? 540 : 820, 0.1);
+          }
+        }
+        function togglePause() {
+          if (st.status === "running") {
+            st.status = "paused";
+            badgeEl.textContent = "متوقف مؤقتاً";
+            titleEl.textContent = "خد نفسك!";
+            descEl.textContent = "اضغط كمّل عشان ترجع للسبرنت.";
+            startBtn.textContent = "كمّل اللعب";
+            overlay.classList.remove("hidden");
+          } else if (st.status === "paused") {
+            st.status = "running";
+            overlay.classList.add("hidden");
+          }
+        }
+        function rr(x, y, w, h, r) {
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+          else ctx.rect(x, y, w, h);
+          ctx.closePath();
+        }
+        function draw() {
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          if (canvas.width !== W * dpr || canvas.height !== H * dpr) { canvas.width = W * dpr; canvas.height = H * dpr; }
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          var night = Math.floor(st.score / 350) % 2 === 1;
+          var ink = "#110E1F";
+          ctx.fillStyle = night ? "#1834D6" : "#FAF6EE"; ctx.fillRect(0, 0, W, H);
+          ctx.strokeStyle = night ? "rgba(250,246,238,.12)" : "rgba(17,14,31,.08)"; ctx.lineWidth = 1.5;
+          for (var y = 36; y < GROUND; y += 36) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+          st.clouds.forEach(function (c) {
+            ctx.save(); ctx.translate(c.x, c.y); ctx.scale(c.s, c.s);
+            if (night) { ctx.fillStyle = "#C9FF3B"; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); }
+            else { ctx.fillStyle = "#FFFFFF"; ctx.strokeStyle = ink; ctx.lineWidth = 2.5; rr(-28, -10, 56, 22, 11); ctx.fill(); ctx.stroke(); }
+            ctx.restore();
+          });
+          ctx.fillStyle = "#F2E9D8"; ctx.fillRect(0, GROUND, W, H - GROUND);
+          ctx.fillStyle = ink; ctx.fillRect(0, GROUND, W, 10);
+          ctx.fillStyle = "#C9FF3B";
+          for (var gx = -(st.gOff % 44); gx < W + 44; gx += 44) ctx.fillRect(gx, GROUND + 3, 22, 4);
+
+          st.obs.forEach(function (ob) {
+            ctx.fillStyle = ink; rr(ob.x + 4, ob.y + 4, ob.w, ob.h, 10); ctx.fill();
+            ctx.strokeStyle = ink; ctx.lineWidth = 3;
+            if (ob.kind === "phone") {
+              ctx.fillStyle = "#FF4D2D"; rr(ob.x, ob.y, ob.w, ob.h, 10); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = "#FAF6EE"; rr(ob.x + 6, ob.y + 8, ob.w - 12, ob.h - 20, 4); ctx.fill();
+              ctx.fillStyle = ink; ctx.font = "bold 16px sans-serif"; ctx.textAlign = "center"; ctx.fillText("!", ob.x + ob.w / 2, ob.y + ob.h / 2 + 2);
+            } else if (ob.kind === "clock") {
+              ctx.fillStyle = "#FF9F1C"; rr(ob.x, ob.y, ob.w, ob.h, 14); ctx.fill(); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(ob.x + ob.w / 2, ob.y + ob.h / 2); ctx.lineTo(ob.x + ob.w / 2, ob.y + 10);
+              ctx.moveTo(ob.x + ob.w / 2, ob.y + ob.h / 2); ctx.lineTo(ob.x + ob.w - 10, ob.y + ob.h / 2); ctx.stroke();
+            } else {
+              ctx.fillStyle = "#FFFFFF"; rr(ob.x, ob.y, ob.w, ob.h, 14); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = "#2447FF"; ctx.font = "900 15px sans-serif"; ctx.textAlign = "center"; ctx.fillText("Zzz", ob.x + ob.w / 2, ob.y + ob.h / 2 + 5);
+            }
+          });
+          st.pks.forEach(function (pk) {
+            if (pk.taken) return;
+            var py = pk.y + Math.sin(pk.bob) * 5;
+            ctx.save(); ctx.translate(pk.x, py); ctx.strokeStyle = ink; ctx.lineWidth = 2.6;
+            if (pk.kind === "star") {
+              ctx.fillStyle = "#C9FF3B"; ctx.beginPath();
+              for (var i = 0; i < 8; i++) { var r = i % 2 === 0 ? pk.r : pk.r * 0.45, a = Math.PI * i / 4 - Math.PI / 2; i === 0 ? ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+              ctx.closePath(); ctx.fill(); ctx.stroke();
+            } else if (pk.kind === "book") {
+              ctx.fillStyle = "#FF9F1C"; rr(-14, -11, 28, 22, 5); ctx.fill(); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(0, 11); ctx.stroke();
+            } else {
+              ctx.fillStyle = "#2447FF"; ctx.beginPath(); ctx.arc(0, 0, pk.r + 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = "#C9FF3B"; ctx.font = "900 13px sans-serif"; ctx.textAlign = "center"; ctx.fillText("★", 0, 5);
+            }
+            ctx.restore();
+          });
+
+          var p = st.p;
+          if (!(p.inv > 0 && Math.floor(p.inv * 16) % 2 === 0)) {
+            ctx.save(); ctx.translate(p.x + p.w / 2, p.y); ctx.scale(2 - p.sq, p.sq);
+            if (p.shield) { ctx.strokeStyle = "#C9FF3B"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, -p.h / 2, 36, 0, Math.PI * 2); ctx.stroke(); }
+            var stride = p.y < GROUND ? 6 : Math.sin(p.phase) * 7;
+            ctx.fillStyle = ink; rr(-12 + stride * 0.4, -14, 9, 14, 4); ctx.fill(); rr(3 - stride * 0.4, -14, 9, 14, 4); ctx.fill();
+            ctx.fillStyle = "#2447FF"; ctx.strokeStyle = ink; ctx.lineWidth = 3; rr(-18, -36, 36, 26, 10); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "#F2E9D8"; ctx.beginPath(); ctx.arc(0, -45, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(5, -46, 2.3, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(0, -68); ctx.lineTo(22, -60); ctx.lineTo(0, -52); ctx.lineTo(-22, -60); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = "#C9FF3B"; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(-18, -59); ctx.lineTo(-21, -48); ctx.stroke();
+            ctx.restore();
+          }
+
+          st.pts.forEach(function (pt) {
+            ctx.globalAlpha = Math.max(0, pt.l / pt.ml); ctx.fillStyle = pt.c; ctx.strokeStyle = ink; ctx.lineWidth = 1.5;
+            ctx.fillRect(pt.x - pt.sz / 2, pt.y - pt.sz / 2, pt.sz, pt.sz); ctx.strokeRect(pt.x - pt.sz / 2, pt.y - pt.sz / 2, pt.sz, pt.sz);
+          });
+          ctx.globalAlpha = 1;
+          st.fls.forEach(function (fl) {
+            ctx.globalAlpha = Math.min(1, fl.l * 1.4); ctx.fillStyle = fl.c; ctx.strokeStyle = ink; ctx.lineWidth = 3;
+            ctx.font = "900 17px sans-serif"; ctx.textAlign = "center"; ctx.strokeText(fl.t, fl.x, fl.y); ctx.fillText(fl.t, fl.x, fl.y);
+          });
+          ctx.globalAlpha = 1;
+        }
+
+        var last = performance.now(), syncT = 0;
+        function loop(now) {
+          var dt = Math.min(0.04, (now - last) / 1000); last = now;
+          if (st.status === "running") {
+            st.speed = Math.min(590, st.speed + dt * 9.5); st.score += dt * 11; st.gOff += st.speed * dt;
+            st.clouds.forEach(function (c) { c.x -= st.speed * 0.14 * dt; if (c.x < -50) c.x = W + 60; });
+            if (st.comboT > 0) { st.comboT -= dt; if (st.comboT <= 0) st.combo = 1; }
+            var p = st.p; p.vy += 1780 * dt; p.y += p.vy * dt; p.phase += dt * st.speed * 0.042; p.sq += (1 - p.sq) * Math.min(1, dt * 14);
+            if (p.inv > 0) p.inv = Math.max(0, p.inv - dt);
+            if (p.y >= GROUND) { if (p.jumps > 0) { p.sq = 0.84; burst(p.x + p.w / 2, GROUND, "#F2E9D8", 5); } p.y = GROUND; p.vy = 0; p.jumps = 0; }
+            st.sT -= dt;
+            if (st.sT <= 0) {
+              var r = Math.random();
+              if (r < 0.45) st.obs.push({ x: W + 30, y: GROUND - 46, w: 34, h: 46, kind: "phone" });
+              else if (r < 0.78) st.obs.push({ x: W + 30, y: GROUND - 38, w: 40, h: 38, kind: "clock" });
+              else st.obs.push({ x: W + 30, y: GROUND - 94, w: 54, h: 34, kind: "zzz" });
+              st.sT = Math.max(0.75, 1.45 - (st.speed - 315) / 650) + Math.random() * 0.65;
+            }
+            st.pT -= dt;
+            if (st.pT <= 0) {
+              var r2 = Math.random(), kind = r2 < 0.12 && !p.shield ? "shield" : r2 < 0.35 ? "book" : "star";
+              var ys = [GROUND - 46, GROUND - 92, GROUND - 128];
+              st.pks.push({ x: W + 40, y: ys[Math.floor(Math.random() * ys.length)], r: 14, kind: kind, taken: false, bob: Math.random() * 6 });
+              st.pT = 0.85 + Math.random() * 0.9;
+            }
+            var px1 = p.x + 8, py1 = p.y - p.h + 6, px2 = p.x + p.w - 8, py2 = p.y - 4;
+            for (var i = 0; i < st.obs.length; i++) {
+              var ob = st.obs[i]; ob.x -= st.speed * dt;
+              if (px2 > ob.x + 4 && px1 < ob.x + ob.w - 4 && py2 > ob.y + 4 && py1 < ob.y + ob.h - 4) {
+                if (p.inv > 0) continue;
+                if (p.shield) {
+                  p.shield = false; p.inv = 1.1; ob.x = -200; burst(p.x + 22, p.y - 26, "#C9FF3B", 16);
+                  st.fls.push({ x: p.x + 22, y: p.y - 68, t: "الدرع أنقذك!", c: "#C9FF3B", l: 0.9 }); beep(420, 180, 0.22, "sawtooth");
+                } else {
+                  st.status = "over"; var fs = Math.floor(st.score); scoreEl.textContent = String(fs);
+                  var isNew = fs > st.best;
+                  if (isNew) { st.best = fs; bestEl.textContent = String(fs); try { localStorage.setItem(KEY, String(fs)); } catch (e) {} }
+                  badgeEl.textContent = isNew ? "رقم قياسي جديد!" : rankName(fs);
+                  titleEl.textContent = "خبطت في مشتّت!";
+                  descEl.textContent = "جمّعت " + fs + " نقطة — جرّب تاني وحطّم الرقم!";
+                  startBtn.textContent = "العب تاني";
+                  overlay.classList.remove("hidden");
+                  burst(p.x + 22, p.y - 30, isNew ? "#C9FF3B" : "#FF4D2D", 18);
+                  beep(240, 80, 0.28, "sawtooth"); break;
+                }
+              }
+            }
+            st.obs = st.obs.filter(function (o) { return o.x + o.w > -40; });
+            st.pks.forEach(function (pk) {
+              pk.x -= st.speed * dt; pk.bob += dt * 5;
+              if (!pk.taken) {
+                var dx = pk.x - (p.x + p.w / 2), dy = pk.y - (p.y - p.h / 2);
+                if (dx * dx + dy * dy < 34 * 34) {
+                  pk.taken = true;
+                  if (pk.kind === "shield") { p.shield = true; burst(pk.x, pk.y, "#2447FF", 12); st.fls.push({ x: pk.x, y: pk.y - 12, t: "درع التخرج!", c: "#C9FF3B", l: 0.9 }); beep(520, 960, 0.16); }
+                  else {
+                    st.combo = Math.min(4, st.combo + (st.comboT > 0 ? 1 : 0)); st.comboT = 3.2;
+                    var pts = (pk.kind === "book" ? 35 : 15) * st.combo; st.score += pts;
+                    burst(pk.x, pk.y, pk.kind === "book" ? "#FF9F1C" : "#C9FF3B", 10);
+                    st.fls.push({ x: pk.x, y: pk.y - 10, t: st.combo > 1 ? "+" + pts + " (×" + st.combo + ")" : "+" + pts, c: "#C9FF3B", l: 0.75 });
+                    beep(580 + st.combo * 70, 920 + st.combo * 80, 0.11);
+                  }
+                }
+              }
+            });
+            st.pks = st.pks.filter(function (pk) { return !pk.taken && pk.x > -40; });
+            st.pts.forEach(function (pt) { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 460 * dt; pt.l -= dt; });
+            st.pts = st.pts.filter(function (pt) { return pt.l > 0; });
+            st.fls.forEach(function (fl) { fl.y -= 42 * dt; fl.l -= dt; });
+            st.fls = st.fls.filter(function (fl) { return fl.l > 0; });
+            syncT += dt;
+            if (syncT > 0.08) {
+              syncT = 0; var sc = Math.floor(st.score);
+              scoreEl.textContent = String(sc); rankEl.textContent = rankName(sc);
+              rankSub.textContent = p.shield ? "درع مفعّل" : st.combo > 1 ? "كومبو ×" + st.combo : "الرتبة";
+            }
+          }
+          draw(); requestAnimationFrame(loop);
+        }
+        requestAnimationFrame(loop);
+
+        canvas.addEventListener("pointerdown", function (e) { e.preventDefault(); jump(); });
+        jumpBtn.addEventListener("pointerdown", function (e) { e.preventDefault(); jump(); });
+        startBtn.addEventListener("click", function () { st.status === "paused" ? togglePause() : start(); });
+        pauseBtn.addEventListener("click", togglePause);
+        muteBtn.addEventListener("click", function () { muted = !muted; muteBtn.textContent = muted ? "الصوت: مكتوم" : "الصوت: شغال"; });
+        window.addEventListener("keydown", function (e) {
+          if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") { e.preventDefault(); jump(); }
+          else if (e.code === "KeyP" || e.code === "Escape") togglePause();
+        });
+        function updateNet() {
+          var on = navigator.onLine !== false;
+          netPill.textContent = on ? "النت رجع!" : "أوفلاين";
+          netPill.className = on ? "pill online" : "pill";
+          retryBtn.className = on ? "retry-btn show" : "retry-btn";
+        }
+        updateNet();
+        window.addEventListener("online", updateNet);
+        window.addEventListener("offline", updateNet);
+      })();
+    </script>
+  </body>
+</html>
