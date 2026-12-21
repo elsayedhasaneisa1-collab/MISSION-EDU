@@ -24,6 +24,15 @@ export type AdminPost = {
   authorHandle: string;
 };
 
+export type AdminSocialLink = {
+  id: string;
+  platform: string;
+  label: string;
+  url: string;
+  sortOrder: number;
+  isActive: boolean;
+};
+
 export type AdminOverview = {
   stats: {
     students: number;
@@ -34,4 +43,5 @@ export type AdminOverview = {
   };
   users: AdminUser[];
   posts: AdminPost[];
+  socials: AdminSocialLink[];
 };

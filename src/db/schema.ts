@@ -28,6 +28,7 @@ export const students = pgTable(
     grade: text("grade").notNull(),
     city: text("city"),
     phone: text("phone"),
+    email: text("email"),
     governorate: text("governorate"),
     accountType: varchar("account_type", { length: 16 }).notNull().default("student"),
     gender: varchar("gender", { length: 12 }).notNull().default("unspecified"),
@@ -43,6 +44,7 @@ export const students = pgTable(
   (t) => [
     uniqueIndex("students_handle_idx").on(t.handle),
     uniqueIndex("students_phone_idx").on(t.phone),
+    uniqueIndex("students_email_idx").on(t.email),
     index("students_points_idx").on(t.points),
   ],
 );
@@ -58,6 +60,23 @@ export const sessions = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("sessions_student_idx").on(t.studentId), index("sessions_expiry_idx").on(t.expiresAt)],
+);
+
+export const socialLinks = pgTable(
+  "social_links",
+  {
+    id: varchar("id", { length: 32 }).primaryKey(),
+    platform: varchar("platform", { length: 32 }).notNull(),
+    label: text("label").notNull(),
+    url: text("url").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("social_links_platform_idx").on(t.platform),
+    index("social_links_active_idx").on(t.isActive, t.sortOrder),
+  ],
 );
 
 export const posts = pgTable(

@@ -216,7 +216,7 @@ export function LearningHub({
                 <div>
                   <p className="text-[12px] font-extrabold text-lime">تقدمك في المسارات</p>
                   <p className="mt-1 font-lalezar text-[32px] leading-none text-cream">
-                    {totalDone.toLocaleString("ar-EG")} <span className="text-[16px] text-cream/75">من {totalUnits.toLocaleString("ar-EG")} محطة</span>
+                    {totalDone.toLocaleString("en-US")} <span className="text-[16px] text-cream/75">من {totalUnits.toLocaleString("en-US")} محطة</span>
                   </p>
                 </div>
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] border-2 border-ink bg-cobalt text-lime shadow-pop-sm">
@@ -234,7 +234,7 @@ export function LearningHub({
                 <div className="h-full rounded-full bg-lime transition-[width] duration-500" style={{ width: `${overallProgress}%` }} />
               </div>
               <p className="mt-2 text-[12px] font-bold text-cream/80" aria-live="polite">
-                {overallProgress === 0 ? "لسه البداية.. اختار أول محطة" : `أنجزت ${overallProgress.toLocaleString("ar-EG")}٪ من كل المحطات`}
+                {overallProgress === 0 ? "لسه البداية.. اختار أول محطة" : `أنجزت ${overallProgress.toLocaleString("en-US")}٪ من كل المحطات`}
               </p>
               <p className="mt-4 flex items-center gap-2 border-t border-dashed border-cream/30 pt-3 text-[11.5px] font-bold text-cream/70">
                 <Check className="h-4 w-4 shrink-0 text-lime" aria-hidden="true" />
@@ -253,7 +253,7 @@ export function LearningHub({
                 <h2 className="mt-1 font-lalezar text-[23px] text-ink">ثلاث خطوات.. وبعدها خُد بريك</h2>
               </div>
               <span className="rounded-full border-2 border-ink bg-lime px-3 py-1 text-[12px] font-extrabold text-ink" aria-live="polite">
-                {dailyDone.size.toLocaleString("ar-EG")} / {todayTasks.length.toLocaleString("ar-EG")} خطوات · 25 دقيقة
+                {dailyDone.size.toLocaleString("en-US")} / {todayTasks.length.toLocaleString("en-US")} خطوات · 25 دقيقة
               </span>
             </div>
             <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
@@ -336,7 +336,7 @@ export function LearningHub({
                 </button>
               ))}
               <span className="mr-auto text-[12px] font-extrabold text-ink/62" aria-live="polite">
-                {filteredPaths.length.toLocaleString("ar-EG")} مسار
+                {filteredPaths.length.toLocaleString("en-US")} مسار
               </span>
             </div>
           </div>
@@ -371,7 +371,7 @@ export function LearningHub({
                             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                             {path.units.reduce((sum, unit) => sum + unit.minutes, 0)} دقيقة تقريباً
                           </span>
-                          <span>{path.units.filter((unit) => completed.has(`${path.id}:${unit.id}`)).length.toLocaleString("ar-EG")} / {path.units.length.toLocaleString("ar-EG")} محطات</span>
+                          <span>{path.units.filter((unit) => completed.has(`${path.id}:${unit.id}`)).length.toLocaleString("en-US")} / {path.units.length.toLocaleString("en-US")} محطات</span>
                         </div>
                         <div className="mt-2 h-2.5 overflow-hidden rounded-full border-2 border-ink bg-paper/40" role="progressbar" aria-label={`تقدم مسار ${path.subject}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
                           <div className={cn("h-full rounded-full transition-[width] duration-500", skin.bar)} style={{ width: `${progress}%` }} />
@@ -417,7 +417,7 @@ export function LearningHub({
                                 <li key={unit.id} className={cn("rounded-btn border-2 p-3", done ? "border-ink bg-lime/35" : "border-ink/15 bg-cream")}>
                                   <div className="flex items-start gap-2.5">
                                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-ink bg-paper font-lalezar text-[12px] text-ink">
-                                      {done ? <Check className="h-4 w-4" aria-hidden="true" /> : (unitIndex + 1).toLocaleString("ar-EG")}
+                                      {done ? <Check className="h-4 w-4" aria-hidden="true" /> : (unitIndex + 1).toLocaleString("en-US")}
                                     </span>
                                     <div className="min-w-0 flex-1">
                                       <div className="flex flex-wrap items-center gap-2">
@@ -527,7 +527,7 @@ export function LearningHub({
                 { title: "اشرحها", body: "قولها لزميلك بكلامك إنت.", tone: "bg-vermilion text-ink" },
               ].map((step, i) => (
                 <div key={step.title} className="rounded-btn border-2 border-ink bg-paper p-3">
-                  <span className={cn("grid h-7 w-7 place-items-center rounded-full border-2 border-ink font-lalezar text-[12px]", step.tone)}>{(i + 1).toLocaleString("ar-EG")}</span>
+                  <span className={cn("grid h-7 w-7 place-items-center rounded-full border-2 border-ink font-lalezar text-[12px]", step.tone)}>{(i + 1).toLocaleString("en-US")}</span>
                   <h3 className="mt-2 font-lalezar text-[15px] text-ink">{step.title}</h3>
                   <p className="mt-1 text-[11.5px] leading-relaxed text-ink/70">{step.body}</p>
                 </div>

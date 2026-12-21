@@ -57,6 +57,7 @@ export const PNG_ICON_NAMES = [
   "Target",
   "ThumbsUp",
   "Timer",
+  "Trash2",
   "TrendingUp",
   "Trophy",
   "User",

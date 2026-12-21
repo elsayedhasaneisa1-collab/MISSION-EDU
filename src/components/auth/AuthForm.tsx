@@ -55,7 +55,7 @@ export function AuthForm({
     try {
       const payload = mode === "register"
         ? { action: "register", ...form, phone: normalizePhone(form.phone), handle: normalizeUsername(form.handle) }
-        : { action: "login", handle: normalizeUsername(form.handle), password: form.password };
+        : { action: "login", phone: normalizePhone(form.phone), password: form.password };
       const response = await fetch("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -133,8 +133,17 @@ export function AuthForm({
         </div>
       ) : (
         <label className="flex flex-col gap-1.5">
-          <span className={label}>اليوزر</span>
-          <input className={field} dir="ltr" value={form.handle} onChange={(e) => update("handle", e.target.value)} placeholder="username" autoComplete="username" required />
+          <span className={label}>رقم الموبايل</span>
+          <input
+            className={field}
+            dir="ltr"
+            inputMode="tel"
+            value={form.phone}
+            onChange={(e) => update("phone", e.target.value)}
+            placeholder="01xxxxxxxxx"
+            autoComplete="tel"
+            required
+          />
         </label>
       )}
 
@@ -143,7 +152,7 @@ export function AuthForm({
           <span className={label}>كلمة المرور</span>
           <span className="relative block">
             <Lock className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/62" aria-hidden="true" />
-            <input className={cn(field, "pr-10 pl-11")} type={showPassword ? "text" : "password"} dir="ltr" value={form.password} onChange={(e) => update("password", e.target.value)} placeholder="٨ حروف على الأقل" autoComplete={mode === "register" ? "new-password" : "current-password"} required minLength={mode === "register" ? 8 : 1} />
+            <input className={cn(field, "pr-10 pl-11")} type={showPassword ? "text" : "password"} dir="ltr" value={form.password} onChange={(e) => update("password", e.target.value)} placeholder="كلمة المرور" autoComplete={mode === "register" ? "new-password" : "current-password"} required minLength={8} />
             <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"} className="absolute left-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/70 hover:bg-butter">
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -160,7 +169,7 @@ export function AuthForm({
       {error ? <p role="alert" className="rounded-btn border-2 border-ink bg-vermilion px-3.5 py-2.5 text-[13px] font-extrabold text-ink">{error}</p> : null}
 
       <Button type="submit" variant="primary" size="lg" disabled={busy} icon={<ArrowLeft className="h-5 w-5" />} className="w-full">
-        {busy ? "ثانية واحدة…" : mode === "register" ? "اعمل الحساب" : "دخول"}
+        {busy ? "ثانية واحدة…" : mode === "register" ? "اعمل الحساب" : "ادخل برقم الهاتف"}
       </Button>
       <p className="flex items-center justify-center gap-2 text-center text-[11.5px] font-semibold text-ink/62">
         <User className="h-3.5 w-3.5" aria-hidden="true" />

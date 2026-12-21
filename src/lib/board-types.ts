@@ -5,7 +5,8 @@ import type { Post, Student } from "@/db/schema";
 export type FeedAuthor = Pick<
   Student,
   "id" | "name" | "handle" | "grade" | "city" | "tone" | "points" | "badges"
->;
+> &
+  Partial<Pick<Student, "governorate" | "gender" | "phone" | "email">>;
 
 export type FeedReply = {
   id: string;
@@ -47,6 +48,15 @@ export type TopStudent = {
 };
 
 export type SubjectCount = { subject: string; total: number };
+
+export type PublicSocialLink = {
+  id: string;
+  platform: string;
+  label: string;
+  url: string;
+  sortOrder: number;
+  isActive: boolean;
+};
 
 export const GRADES: readonly string[] = ["أولى ثانوي", "تانية ثانوي", "تالتة ثانوي"];
 

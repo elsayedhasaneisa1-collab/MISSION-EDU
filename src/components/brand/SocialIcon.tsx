@@ -15,6 +15,7 @@ export type SocialId =
   | "youtube"
   | "googlemaps"
   | "phone"
+  | "email"
   | "globe";
 
 export const socialIds: SocialId[] = [
@@ -25,6 +26,7 @@ export const socialIds: SocialId[] = [
   "youtube",
   "googlemaps",
   "phone",
+  "email",
   "globe",
 ];
 
@@ -36,6 +38,7 @@ export const SOCIAL_ICON_SOURCES: Record<SocialId, string> = {
   youtube: "Simple Icons — YouTube (CC0)",
   googlemaps: "Simple Icons — Google Maps (CC0)",
   phone: "Lucide — ISC",
+  email: "Lucide — ISC",
   globe: "Lucide — ISC",
 };
 
@@ -57,7 +60,8 @@ export function SocialIcon({
   style,
   ...rest
 }: SocialIconProps) {
-  const src = `/icons/social/${id}.png`;
+  const iconFile = id === "email" ? "email" : id;
+  const src = `/icons/social/${iconFile}.png`;
   const sizeStyle = size === "100%" ? "100%" : typeof size === "number" ? `${size}px` : size;
   const mask: CSSProperties = {
     width: sizeStyle,

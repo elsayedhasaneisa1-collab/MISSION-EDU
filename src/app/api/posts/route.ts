@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSeed, getBoardStats, getFeed, getSubjectsInUse, getTopStudents, createPost } from "@/db/queries";
 import { getSessionStudentId } from "@/lib/session";
+import { assertSameOrigin, clientKey, rateLimit } from "@/lib/api-security";
 import { parseYouTubeId } from "@/lib/utils";
 import type { PostKind } from "@/db/schema";
 
@@ -57,6 +58,12 @@ type CreateBody = {
 };
 
 export async function POST(req: Request) {
+  const originError = assertSameOrigin(req);
+  if (originError) return originError;
+  if (!rateLimit(clientKey(req, "publish"), 12, 60_000)) {
+    return NextResponse.json({ error: "محاولات نشر كتيرة، استنى دقيقة" }, { status: 429 });
+  }
+
   const studentId = await getSessionStudentId();
   if (!studentId) {
     return NextResponse.json({ error: "لازم تعمل حساب الأول" }, { status: 401 });

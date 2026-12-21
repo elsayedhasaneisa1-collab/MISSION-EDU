@@ -185,22 +185,20 @@ export function DesignPreview() {
                   <p className="font-lalezar text-[17px] text-ink">أيقونات السوشيال PNG حقيقية · 22px</p>
                   <div className="mt-3 flex flex-wrap gap-2.5">
                     {socialIds.map((id) => (
-                      <a
+                      <span
                         key={id}
-                        href="#"
-                        onClick={(e) => e.preventDefault()}
                         aria-label={id}
                         className={cn(
-                          "press-pop grid h-12 w-12 place-items-center rounded-full border-2 border-ink shadow-pop-sm",
+                          "grid h-12 w-12 place-items-center rounded-full border-2 border-ink shadow-pop-sm",
                           SOCIAL_TONE[id],
                         )}
                       >
                         <SocialIcon id={id} size={22} />
-                      </a>
+                      </span>
                     ))}
                   </div>
                   <p className="mt-3 text-[12px] font-semibold text-ink/60">
-                    المسارات من Simple Icons (CC0) · viewBox 0 0 24 24 · fill currentColor
+                    أيقونات PNG محلية شفافة · تُعرض كأقنعة CSS لترث لون الواجهة
                   </p>
                 </div>
               </div>

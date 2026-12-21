@@ -113,7 +113,7 @@ export function Hero({
                   >
                     <dt className="sr-only">{s.label}</dt>
                     <dd className="font-lalezar text-[clamp(1.5rem,4.6vw,2rem)] leading-none text-cobalt">
-                      {s.value.toLocaleString("ar-EG")}
+                      {s.value.toLocaleString("en-US")}
                     </dd>
                     <dd className="mt-1.5 text-[12px] font-bold text-ink/70">{s.label}</dd>
                   </div>

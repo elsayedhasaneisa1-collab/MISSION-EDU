@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { acceptReply, createReply } from "@/db/queries";
 import { getSessionStudentId, getCurrentStudent } from "@/lib/session";
+import { db } from "@/db";
+import { posts } from "@/db/schema";
+import { assertSameOrigin, clientKey, rateLimit } from "@/lib/api-security";
 import { parseYouTubeId } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +12,12 @@ export const dynamic = "force-dynamic";
 type Body = { postId?: string; body?: string; youtubeUrl?: string; replyId?: string; action?: string };
 
 export async function POST(req: Request) {
+  const originError = assertSameOrigin(req);
+  if (originError) return originError;
+  if (!rateLimit(clientKey(req, "replies"), 30, 60_000)) {
+    return NextResponse.json({ error: "محاولات كتيرة، استنى شوية" }, { status: 429 });
+  }
+
   const studentId = await getSessionStudentId();
   if (!studentId) {
     return NextResponse.json({ error: "لازم تعمل حساب الأول عشان تتفاعل" }, { status: 401 });
@@ -37,6 +47,14 @@ export async function POST(req: Request) {
   }
   if (body.length < 3) {
     return NextResponse.json({ error: "اكتب رد مفيد (٣ حروف على الأقل)" }, { status: 400 });
+  }
+  const postRows = await db
+    .select({ id: posts.id, moderationStatus: posts.moderationStatus })
+    .from(posts)
+    .where(eq(posts.id, payload.postId))
+    .limit(1);
+  if (!postRows[0] || postRows[0].moderationStatus !== "visible") {
+    return NextResponse.json({ error: "المنشور غير متاح للرد" }, { status: 404 });
   }
   if (payload.youtubeUrl && !parseYouTubeId(payload.youtubeUrl)) {
     return NextResponse.json({ error: "رابط اليوتيوب مش صحيح" }, { status: 400 });

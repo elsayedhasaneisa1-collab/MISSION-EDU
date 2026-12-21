@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireOwner } from "@/lib/session";
 import { deletePost, getAdminOverview, setPostModeration, setPostStatus, setUserStatus } from "@/db/admin";
+import { assertSameOrigin, clientKey, rateLimit } from "@/lib/api-security";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,12 @@ export async function GET() {
 type ActionBody = { action?: string; id?: string };
 
 export async function POST(req: Request) {
+  const originError = assertSameOrigin(req);
+  if (originError) return originError;
+  if (!rateLimit(clientKey(req, "admin-actions"), 40, 60_000)) {
+    return NextResponse.json({ error: "محاولات كتيرة" }, { status: 429 });
+  }
+
   const error = await ownerOrError();
   if (error) return error;
 

@@ -1,9 +1,23 @@
 import { NextResponse } from "next/server";
 import { clearSession, setSession } from "@/lib/session";
-import { createStudent, getStudentByHandle, getStudentByPhone, toPublicStudent } from "@/db/queries";
+import {
+  createStudent,
+  getStudentByEmail,
+  getStudentByHandle,
+  getStudentByPhone,
+  toPublicStudent,
+} from "@/db/queries";
 import { ensureOwnerAccount } from "@/db/owner";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { GENDERS, GOVERNORATES, REGISTRATION_GRADES, isValidEgyptianPhone, normalizePhone, normalizeUsername } from "@/lib/registration";
+import {
+  GENDERS,
+  GOVERNORATES,
+  REGISTRATION_GRADES,
+  isValidEgyptianPhone,
+  normalizePhone,
+  normalizeUsername,
+} from "@/lib/registration";
+import { assertSameOrigin, clientKey, rateLimit } from "@/lib/api-security";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +26,8 @@ type Body = {
   name?: string;
   handle?: string;
   phone?: string;
+  email?: string;
   governorate?: string;
-  accountType?: string;
   gender?: string;
   grade?: string;
   password?: string;
@@ -25,6 +39,9 @@ function jsonError(error: string, status = 400) {
 }
 
 export async function POST(req: Request) {
+  const originError = assertSameOrigin(req);
+  if (originError) return originError;
+
   let body: Body;
   try {
     body = (await req.json()) as Body;
@@ -33,6 +50,10 @@ export async function POST(req: Request) {
   }
 
   const action = body.action ?? "register";
+  const scope = action === "adminLogin" ? "admin-auth" : "auth";
+  if (!rateLimit(clientKey(req, scope), action === "login" || action === "adminLogin" ? 8 : 5, 60_000)) {
+    return jsonError("محاولات كتيرة، استنى دقيقة وجرب تاني", 429);
+  }
 
   if (action === "logout") {
     await clearSession();
@@ -41,30 +62,37 @@ export async function POST(req: Request) {
 
   if (action === "adminLogin") {
     await ensureOwnerAccount();
+    const email = (body.email ?? "").trim().toLowerCase();
     const handle = normalizeUsername(body.handle ?? "");
-    const student = handle ? await getStudentByHandle(handle) : null;
-    if (!student || student.role !== "owner" || !verifyPassword(body.password ?? "", student.passwordHash)) {
+    const owner = email ? await getStudentByEmail(email) : handle ? await getStudentByHandle(handle) : null;
+
+    if (!owner || owner.role !== "owner" || !verifyPassword(body.password ?? "", owner.passwordHash)) {
       return jsonError("بيانات دخول المالك غير صحيحة", 401);
     }
-    if (student.status !== "active") return jsonError("الحساب موقوف", 403);
-    await setSession(student.id);
-    return NextResponse.json({ ok: true, student: toPublicStudent(student) });
+    if (owner.status !== "active") return jsonError("الحساب موقوف", 403);
+
+    await setSession(owner.id);
+    return NextResponse.json({ ok: true, student: toPublicStudent(owner) });
   }
 
   if (action === "login") {
-    const handle = normalizeUsername(body.handle ?? "");
-    const student = handle ? await getStudentByHandle(handle) : null;
+    const phone = normalizePhone(body.phone ?? "");
+    if (!isValidEgyptianPhone(phone)) return jsonError("اكتب رقم الموبايل الصحيح", 400);
+
+    const student = await getStudentByPhone(phone);
     if (!student || !verifyPassword(body.password ?? "", student.passwordHash)) {
-      return jsonError("اليوزر أو كلمة المرور غير صحيحة", 401);
+      return jsonError("رقم الموبايل أو كلمة المرور غير صحيحة", 401);
     }
-    if (student.status !== "active") return jsonError("الحساب موقوف، كلم المالك");
+    if (student.status !== "active") return jsonError("الحساب موقوف، تواصل مع المالك", 403);
+
     await setSession(student.id);
     return NextResponse.json({ ok: true, student: toPublicStudent(student) });
   }
 
-  // التسجيل العام لا يسمح أبدًا بإنشاء حساب owner.
+  // التسجيل العام لا يمكنه إنشاء owner.
   const name = (body.name ?? "").trim();
   const phone = normalizePhone(body.phone ?? "");
+  const email = (body.email ?? "").trim().toLowerCase();
   const governorate = (body.governorate ?? "").trim();
   const gender = (body.gender ?? "").trim();
   const grade = (body.grade ?? "").trim();
@@ -78,10 +106,13 @@ export async function POST(req: Request) {
   if (!REGISTRATION_GRADES.includes(grade as (typeof REGISTRATION_GRADES)[number])) return jsonError("اختار الصف الدراسي");
   if (handle.length < 3) return jsonError("اليوزر لازم ٣ حروف إنجليزية أو أرقام على الأقل");
   if (password.length < 8) return jsonError("كلمة المرور لازم ٨ حروف على الأقل");
-  if (body.confirmPassword !== undefined && password !== body.confirmPassword) return jsonError("كلمة المرور وتأكيدها مش متطابقين");
+  if (body.confirmPassword !== undefined && password !== body.confirmPassword) {
+    return jsonError("كلمة المرور وتأكيدها مش متطابقين");
+  }
 
   if (await getStudentByHandle(handle)) return jsonError("اليوزر ده مستخدم بالفعل، جرّب يوزر تاني", 409);
   if (await getStudentByPhone(phone)) return jsonError("رقم الموبايل مسجل في حساب تاني", 409);
+  if (email && (await getStudentByEmail(email))) return jsonError("البريد الإلكتروني مسجل بالفعل", 409);
 
   try {
     const student = await createStudent({
@@ -91,7 +122,7 @@ export async function POST(req: Request) {
       governorate,
       city: governorate,
       phone,
-      accountType: "student",
+      email: email || undefined,
       gender,
       passwordHash: hashPassword(password),
     });

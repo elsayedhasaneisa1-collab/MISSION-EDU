@@ -8,9 +8,11 @@ import {
   Filter,
   GraduationCap,
   LogOut,
+  MapPin,
   Medal,
   Plus,
   Search,
+  User,
   Sparkles,
   Trophy,
   Video,
@@ -594,7 +596,7 @@ export function BoardClient({
                 )}
               >
                 <dd className="font-lalezar text-[22px] leading-none">
-                  {chip.value.toLocaleString("ar-EG")}
+                  {chip.value.toLocaleString("en-US")}
                 </dd>
                 <dt className="mt-1 text-[11.5px] font-extrabold opacity-85">{chip.label}</dt>
               </div>
@@ -763,10 +765,24 @@ export function BoardClient({
                     </p>
                   </div>
                 </div>
-                <p className="mt-3 text-[12.5px] font-bold text-cream/70">
-                  {me.grade}
-                  {me.city ? ` · ${me.city}` : ""}
-                </p>
+                <div className="mt-3 grid grid-cols-1 gap-1.5">
+                  <span className="inline-flex min-h-[30px] w-fit items-center gap-1.5 rounded-full border-2 border-cream/20 bg-cream/[0.07] px-2.5 text-[11.5px] font-extrabold text-cream/85">
+                    <GraduationCap className="h-3.5 w-3.5 text-lime" aria-hidden="true" />
+                    {me.grade}
+                  </span>
+                  {me.governorate || me.city ? (
+                    <span className="inline-flex min-h-[30px] w-fit max-w-full items-center gap-1.5 rounded-full border-2 border-cream/20 bg-cream/[0.07] px-2.5 text-[11.5px] font-extrabold text-cream/85">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-lime" aria-hidden="true" />
+                      <span className="truncate">{me.governorate ?? me.city}</span>
+                    </span>
+                  ) : null}
+                  {me.gender && me.gender !== "unspecified" ? (
+                    <span className="inline-flex min-h-[30px] w-fit items-center gap-1.5 rounded-full border-2 border-cream/20 bg-cream/[0.07] px-2.5 text-[11.5px] font-extrabold text-cream/85">
+                      <User className="h-3.5 w-3.5 text-lime" aria-hidden="true" />
+                      {me.gender === "male" ? "ذكر" : "أنثى"}
+                    </span>
+                  ) : null}
+                </div>
                 <div className="mt-3 flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-lime bg-transparent px-3 py-1 text-[12.5px] font-extrabold text-lime">
                     <Trophy className="h-3.5 w-3.5" strokeWidth={2.4} />
@@ -824,14 +840,14 @@ export function BoardClient({
                         i === 0 ? "bg-lime text-ink" : i === 1 ? "bg-tangerine text-ink" : "bg-butter text-ink",
                       )}
                     >
-                      {(i + 1).toLocaleString("ar-EG")}
+                      {(i + 1).toLocaleString("en-US")}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-extrabold text-ink">{s.name}</span>
                       <span className="block truncate text-[11px] font-bold text-ink/62">{s.grade}</span>
                     </span>
                     <span className="shrink-0 font-lalezar text-[15px] text-cobalt">
-                      {s.points.toLocaleString("ar-EG")}
+                      {s.points.toLocaleString("en-US")}
                     </span>
                   </li>
                 ))}
@@ -851,7 +867,7 @@ export function BoardClient({
                     >
                       {s.subject}
                       <span className="font-lalezar text-[13px] opacity-70">
-                        {s.total.toLocaleString("ar-EG")}
+                        {s.total.toLocaleString("en-US")}
                       </span>
                     </button>
                   </li>
@@ -902,7 +918,10 @@ export function BoardClient({
                         name: me.name,
                         handle: me.handle,
                         grade: me.grade,
-                        city: me.city ?? null,
+                        city: me.city ?? me.governorate ?? null,
+                        governorate: me.governorate ?? me.city ?? null,
+                        gender: me.gender,
+                        phone: me.phone,
                         tone: me.tone,
                         points: me.points,
                         badges: me.badges,

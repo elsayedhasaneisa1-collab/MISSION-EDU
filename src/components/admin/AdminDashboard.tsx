@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CircleHelp, LogOut, Shield, User, Video, X } from "lucide-react";
 import { LogoImage } from "@/components/brand/LogoImage";
+import { AdminSocialManager } from "@/components/admin/AdminSocialManager";
 import { Button } from "@/components/ui/Button";
 import type { AdminOverview } from "@/lib/admin-types";
 import { cn, timeAgoAr } from "@/lib/utils";
@@ -99,10 +100,12 @@ export function AdminDashboard({
         {message ? <p role="status" className="mt-4 rounded-btn border-2 border-ink bg-lime px-4 py-3 text-[13px] font-extrabold text-ink">{message}</p> : null}
         {error ? <p role="alert" className="mt-4 rounded-btn border-2 border-ink bg-vermilion px-4 py-3 text-[13px] font-extrabold text-ink">{error}</p> : null}
 
-        <section aria-label="إحصاءات المنصة" className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <AdminSocialManager initial={initial.socials} />
+
+        <section aria-label="إحصاءات المنصة" className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {stats.map((stat) => (
             <div key={stat.label} className={cn("rounded-card border-2 border-ink p-4 text-center shadow-pop-sm", stat.tone)}>
-              <p className="font-lalezar text-[30px] leading-none">{stat.value.toLocaleString("ar-EG")}</p>
+              <p className="font-lalezar text-[30px] leading-none">{stat.value.toLocaleString("en-US")}</p>
               <p className="mt-1.5 text-[12px] font-extrabold opacity-85">{stat.label}</p>
             </div>
           ))}

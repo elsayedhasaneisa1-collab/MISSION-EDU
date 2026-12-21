@@ -2,6 +2,7 @@ import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { posts, replies, students } from "@/db/schema";
 import type { AdminOverview } from "@/lib/admin-types";
+import { getAllSocialLinks } from "@/db/social";
 
 export async function getAdminOverview(): Promise<AdminOverview> {
   const [userRows, postRows, studentCount, postCount, requestCount, replyCount, hiddenCount] = await Promise.all([
@@ -45,7 +46,10 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     db.select({ total: sql<number>`count(*)::int` }).from(posts).where(eq(posts.moderationStatus, "hidden")),
   ]);
 
+  const socials = await getAllSocialLinks();
+
   return {
+    socials,
     stats: {
       students: studentCount[0]?.total ?? 0,
       posts: postCount[0]?.total ?? 0,

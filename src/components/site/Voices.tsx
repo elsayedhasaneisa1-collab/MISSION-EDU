@@ -40,7 +40,7 @@ function CountUp({ value, suffix }: { value: number; suffix: string }) {
 
   return (
     <span ref={ref}>
-      {display.toLocaleString("ar-EG")}
+      {display.toLocaleString("en-US")}
       {suffix}
     </span>
   );

@@ -72,6 +72,7 @@ export const Star = makePngIcon("Star");
 export const Target = makePngIcon("Target");
 export const ThumbsUp = makePngIcon("ThumbsUp");
 export const Timer = makePngIcon("Timer");
+export const Trash2 = makePngIcon("Trash2");
 export const TrendingUp = makePngIcon("TrendingUp");
 export const Trophy = makePngIcon("Trophy");
 export const User = makePngIcon("User");

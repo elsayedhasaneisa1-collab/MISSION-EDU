@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { reactions } from "@/db/schema";
+import { posts, reactions } from "@/db/schema";
 import { setPostStatus, toggleReaction } from "@/db/queries";
 import { getSessionStudentId } from "@/lib/session";
+import { assertSameOrigin, clientKey, rateLimit } from "@/lib/api-security";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,12 @@ async function countsFor(postId: string) {
 }
 
 export async function POST(req: Request) {
+  const originError = assertSameOrigin(req);
+  if (originError) return originError;
+  if (!rateLimit(clientKey(req, "reactions"), 60, 60_000)) {
+    return NextResponse.json({ error: "محاولات كتيرة، استنى شوية" }, { status: 429 });
+  }
+
   const studentId = await getSessionStudentId();
   if (!studentId) {
     return NextResponse.json({ error: "سجّل دخول الأول عشان تتفاعل" }, { status: 401 });
@@ -45,6 +52,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "ده مش منشورك" }, { status: 403 });
     }
     return NextResponse.json({ ok: true, status: next });
+  }
+
+  const postRows = await db
+    .select({ id: posts.id, moderationStatus: posts.moderationStatus })
+    .from(posts)
+    .where(eq(posts.id, payload.postId))
+    .limit(1);
+  if (!postRows[0] || postRows[0].moderationStatus !== "visible") {
+    return NextResponse.json({ error: "المنشور غير متاح" }, { status: 404 });
   }
 
   const kind = payload.kind === "save" ? "save" : "like";

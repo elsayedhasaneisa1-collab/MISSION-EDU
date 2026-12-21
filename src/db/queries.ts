@@ -18,6 +18,9 @@ const AUTHOR_COLUMNS = {
   handle: students.handle,
   grade: students.grade,
   city: students.city,
+  governorate: students.governorate,
+  gender: students.gender,
+  phone: students.phone,
   tone: students.tone,
   points: students.points,
   badges: students.badges,
@@ -190,6 +193,15 @@ export async function getStudentByPhone(phone: string) {
   return rows[0] ?? null;
 }
 
+export async function getStudentByEmail(email: string) {
+  const rows = await db
+    .select()
+    .from(students)
+    .where(eq(students.email, email.trim().toLowerCase()))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 /** بيانات آمنة للواجهة — لا تحتوي على كلمة المرور أو هاشها. */
 export function toPublicStudent(student: Student) {
   return {
@@ -222,6 +234,7 @@ export async function createStudent(input: {
   city?: string;
   governorate?: string;
   phone?: string;
+  email?: string;
   accountType?: string;
   gender?: string;
   passwordHash?: string;
@@ -242,6 +255,7 @@ export async function createStudent(input: {
     grade: input.grade,
     city: input.city?.trim().slice(0, 40) ?? input.governorate?.trim().slice(0, 40) ?? null,
     phone: input.phone?.trim() || null,
+    email: input.email?.trim().toLowerCase() || null,
     governorate: input.governorate?.trim().slice(0, 40) ?? input.city?.trim().slice(0, 40) ?? null,
     accountType: input.accountType ?? "student",
     gender: input.gender ?? "unspecified",
@@ -641,6 +655,9 @@ const SEED_REPLIES = [
 
 export async function ensureSeed(): Promise<void> {
   await ensureOwnerAccount();
+  // البيانات التجريبية اختيارية؛ قاعدة الإنتاج الخفيفة تبدأ بحساب المالك فقط.
+  if (process.env.SEED_DEMO_DATA !== "true") return;
+
   const existing = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(students)

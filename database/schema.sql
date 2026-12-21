@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict dxUiMhqKHiJxg5P27NYac5QDUMbtTw4HNg4HU7hKuXoDA3czPTjBIDr8u9Zhn3v
+\restrict UJ4KWPsaT6GgZ5t1xBglHSyftIgvPQfnqkJOfFmBAopx4fl4tr6gxdLnxQ09kdB
 
 -- Dumped from database version 15.19 (Debian 15.19-0+deb12u1)
 -- Dumped by pg_dump version 15.19 (Debian 15.19-0+deb12u1)
@@ -86,6 +86,21 @@ CREATE TABLE public.sessions (
 
 
 --
+-- Name: social_links; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.social_links (
+    id character varying(32) NOT NULL,
+    platform character varying(32) NOT NULL,
+    label text NOT NULL,
+    url text NOT NULL,
+    sort_order integer DEFAULT 0 NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: students; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -106,7 +121,8 @@ CREATE TABLE public.students (
     password_hash text,
     role character varying(16) DEFAULT 'student'::character varying NOT NULL,
     status character varying(16) DEFAULT 'active'::character varying NOT NULL,
-    gender character varying(12) DEFAULT 'unspecified'::character varying NOT NULL
+    gender character varying(12) DEFAULT 'unspecified'::character varying NOT NULL,
+    email text
 );
 
 
@@ -140,6 +156,14 @@ ALTER TABLE ONLY public.replies
 
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT sessions_pkey PRIMARY KEY (token_hash);
+
+
+--
+-- Name: social_links social_links_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.social_links
+    ADD CONSTRAINT social_links_pkey PRIMARY KEY (id);
 
 
 --
@@ -211,6 +235,27 @@ CREATE INDEX sessions_expiry_idx ON public.sessions USING btree (expires_at);
 --
 
 CREATE INDEX sessions_student_idx ON public.sessions USING btree (student_id);
+
+
+--
+-- Name: social_links_active_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX social_links_active_idx ON public.social_links USING btree (is_active, sort_order);
+
+
+--
+-- Name: social_links_platform_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX social_links_platform_idx ON public.social_links USING btree (platform);
+
+
+--
+-- Name: students_email_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX students_email_idx ON public.students USING btree (email);
 
 
 --
@@ -286,5 +331,5 @@ ALTER TABLE ONLY public.sessions
 -- PostgreSQL database dump complete
 --
 
-\unrestrict dxUiMhqKHiJxg5P27NYac5QDUMbtTw4HNg4HU7hKuXoDA3czPTjBIDr8u9Zhn3v
+\unrestrict UJ4KWPsaT6GgZ5t1xBglHSyftIgvPQfnqkJOfFmBAopx4fl4tr6gxdLnxQ09kdB
 
