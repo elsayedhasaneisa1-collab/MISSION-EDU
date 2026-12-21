@@ -22,16 +22,13 @@ export function Faq() {
             <div className="mt-6 rounded-card border-[3px] border-ink bg-paper p-5 shadow-pop">
               <p className="font-lalezar text-[19px] text-ink">مش لاقي سؤالك؟</p>
               <p className="mt-2 text-[14px] leading-[1.9] text-ink/75">
-                ابعتلنا على واتساب وهنرد عليك في نفس اليوم، أو اسأل على اللوحة وهتلاقي عشرات الطلاب
-                جاهزين يساعدوك.
+                اكتب سؤالك أو طلب المساعدة على لوحة الطلاب وهتلاقي زمايلك جاهزين يردّوا عليك بشرح وأمثلة.
               </p>
               <a
-                href={siteConfig.contact.whatsappHref}
-                target="_blank"
-                rel="noreferrer noopener"
+                href="/board?mode=publish"
                 className="press-pop mt-4 inline-flex min-h-[44px] items-center justify-center rounded-full border-[3px] border-ink bg-lime px-5 text-[14px] font-extrabold text-ink shadow-pop-sm"
               >
-                كلّمنا على واتساب
+                اسأل على اللوحة دلوقتي
               </a>
             </div>
           </Reveal>

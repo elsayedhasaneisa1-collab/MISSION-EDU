@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Megaphone, Medal } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { useToast } from "@/components/ui/ToastProvider";
 import type { Announcement } from "@/db/points";
 import { POINT_LABELS, type PointsConfig } from "@/lib/gamification";
 import type { AdminAct } from "@/components/admin/AdminDashboard";
@@ -20,10 +21,19 @@ export function AdminSettings({
   act: AdminAct;
   busy: string | null;
 }) {
+  const toast = useToast();
   const [values, setValues] = useState<PointsConfig>(points);
   const [text, setText] = useState(announcement.text);
   const [active, setActive] = useState(announcement.active);
   const keys = Object.keys(POINT_LABELS) as (keyof PointsConfig)[];
+
+  const handleSaveAnnouncement = async () => {
+    if (active && !text.trim()) {
+      toast.notify({ type: "warning", message: "اكتب نص الإعلان الأول قبل ما تفعّله." });
+      return;
+    }
+    await act({ action: "saveAnnouncement", text, active });
+  };
 
   return (
     <section className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]" aria-label="النقاط والإعلان">
@@ -85,16 +95,27 @@ export function AdminSettings({
           <input type="checkbox" className="h-5 w-5 accent-ink" checked={active} onChange={(e) => setActive(e.target.checked)} />
           الإعلان مفعّل
         </label>
-        <div className="mt-4">
-          <Button
-            type="button"
-            variant="ink"
-            size="md"
-            disabled={busy === "saveAnnouncement:"}
-            onClick={() => act({ action: "saveAnnouncement", text, active })}
-          >
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="button" variant="ink" size="md" disabled={busy === "saveAnnouncement:"} onClick={handleSaveAnnouncement}>
             حفظ الإعلان
           </Button>
+          {active || text ? (
+            <Button
+              type="button"
+              variant="paper"
+              size="md"
+              disabled={busy === "saveAnnouncement:"}
+              onClick={async () => {
+                const ok = await act({ action: "saveAnnouncement", text: "", active: false });
+                if (ok) {
+                  setText("");
+                  setActive(false);
+                }
+              }}
+            >
+              إيقاف الإعلان
+            </Button>
+          ) : null}
         </div>
       </div>
     </section>

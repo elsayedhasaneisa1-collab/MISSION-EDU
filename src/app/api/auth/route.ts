@@ -17,7 +17,7 @@ import {
   normalizePhone,
   normalizeUsername,
 } from "@/lib/registration";
-import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
+import { assertSameOrigin, clientKey, rateLimit, readJsonLimited } from "@/lib/api-security";
 
 export const dynamic = "force-dynamic";
 
@@ -45,9 +45,7 @@ export async function POST(req: Request) {
   let body: Body;
   try {
     body = (await readJsonLimited(req)) as Body;
-  } catch (error) {
-    const securityError = securityErrorResponse(error);
-    if (securityError) return securityError;
+  } catch {
     return jsonError("بيانات مش مفهومة");
   }
 

@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, Menu, X } from "lucide-react";
 import { LogoImage } from "@/components/brand/LogoImage";
 import { DailyCheckIn } from "@/components/gamification/DailyCheckIn";
+import { OfflineBanner } from "@/components/pwa/OfflineBanner";
 import { ButtonLink } from "@/components/ui/Button";
 import { siteConfig } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-50 w-full">
       <DailyCheckIn />
+      <OfflineBanner />
       <div className={cn("w-full border-b-[3px] border-ink bg-cream/97 backdrop-blur-md transition-shadow", scrolled && "shadow-[0_3px_0_0_#110E1F]")}>
         <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-3 px-3 sm:h-[72px] sm:px-6">
           <Link href="/" onClick={closeMenu} aria-label="الصفحة الرئيسية" className="shrink-0 rounded-full">

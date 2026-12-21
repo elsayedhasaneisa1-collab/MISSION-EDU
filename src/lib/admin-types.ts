@@ -35,11 +35,11 @@ export type AdminPost = {
 
 export type AdminReply = {
   id: string;
+  postId: string;
+  postTitle: string;
   body: string;
   isAccepted: boolean;
   createdAt: string;
-  postId: string;
-  postTitle: string;
   authorName: string;
   authorHandle: string;
 };

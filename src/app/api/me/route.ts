@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentStudent } from "@/lib/session";
-import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
+import { assertSameOrigin, clientKey, rateLimit, readJsonLimited } from "@/lib/api-security";
 import { getLedger } from "@/db/points";
 import { setAvatarKey, setPasswordHash } from "@/db/profile";
 import { getStudentById } from "@/db/queries";
@@ -43,9 +43,7 @@ export async function POST(req: Request) {
   let body: Body;
   try {
     body = (await readJsonLimited<Body>(req)) ?? {};
-  } catch (error) {
-    const securityError = securityErrorResponse(error);
-    if (securityError) return securityError;
+  } catch {
     return fail("بيانات غير صحيحة");
   }
 

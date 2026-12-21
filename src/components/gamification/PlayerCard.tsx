@@ -39,18 +39,18 @@ export function PlayerCard({
         <span className="absolute inset-0 opacity-25 [background-image:radial-gradient(currentColor_1.4px,transparent_1.5px)] [background-size:16px_16px] text-ink" />
       </div>
 
-      <div className="-mt-10 px-4 pb-4">
-        <div className="flex items-end gap-3">
-          <span className={cn("grid h-20 w-20 shrink-0 place-items-center rounded-full border-[3px] bg-paper shadow-pop-sm", tier.frame)}>
+      <div className="px-4 pb-4">
+        <div className="flex items-start gap-3">
+          <span className={cn("-mt-10 grid h-20 w-20 shrink-0 place-items-center rounded-full border-[3px] bg-paper shadow-pop-sm", tier.frame)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={src} alt="" width={72} height={72} className="h-[72px] w-[72px] rounded-full" />
           </span>
-          <div className="min-w-0 flex-1 pb-1">
+          <div className="min-w-0 flex-1 pt-2">
             <p className="truncate font-lalezar text-[20px] leading-tight text-ink">{name}</p>
             <p className="truncate text-[12px] font-bold text-ink/65" dir="ltr">@{handle}</p>
           </div>
           {rank ? (
-            <span className="shrink-0 rounded-full border-2 border-ink bg-lime px-2.5 py-1 font-lalezar text-[14px] text-ink" aria-label={`الترتيب ${rank}`}>
+            <span className="mt-2 shrink-0 rounded-full border-2 border-ink bg-lime px-2.5 py-1 font-lalezar text-[14px] text-ink" aria-label={`الترتيب ${rank}`}>
               #{rank}
             </span>
           ) : null}

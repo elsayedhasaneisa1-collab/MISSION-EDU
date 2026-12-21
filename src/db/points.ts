@@ -2,6 +2,7 @@ import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { adminLogs, appSettings, pointEvents, students } from "@/db/schema";
 import { newId } from "@/lib/utils";
+import { cacheDel, cacheGet, cacheSet } from "@/lib/runtime-cache";
 import { cairoDay, sanitizePointsConfig, type PointsConfig } from "@/lib/gamification";
 
 /**
@@ -10,7 +11,8 @@ import { cairoDay, sanitizePointsConfig, type PointsConfig } from "@/lib/gamific
  * - الإعدادات والـ leaderboard مخزنين في الذاكرة لفترة قصيرة عشان نوفر الداتابيز.
  */
 
-const LEADERBOARD_VERSION_KEY = "leaderboard_version";
+const SETTINGS_TTL_MS = 30_000;
+const LEADERBOARD_TTL_MS = 60_000;
 const LEADERBOARD_SIZE = 50;
 
 export type Announcement = { text: string; active: boolean };
@@ -30,10 +32,11 @@ export type LeaderRow = {
 
 export type LedgerRow = { id: string; delta: number; reason: string; createdAt: string };
 
-export type CheckInResult = { alreadyDone: boolean; awarded: number; streak: number; longestStreak: number; pointsBalance: number };
+export type CheckInResult = { alreadyDone: boolean; awarded: number; streak: number; longestStreak: number };
 
-type LeaderboardCache = { version: number; rows: LeaderRow[] };
-let leaderboardCache: LeaderboardCache | null = null;
+const KEY_POINTS = "settings:points";
+const KEY_ANNOUNCEMENT = "settings:announcement";
+const KEY_LEADERBOARD = "leaderboard:top50";
 
 async function readSetting(key: string): Promise<unknown> {
   const rows = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, key)).limit(1);
@@ -56,29 +59,38 @@ export function sanitizeAnnouncement(input: unknown): Announcement {
 /* ---------------- الإعدادات ---------------- */
 
 export async function getPointsConfig(): Promise<PointsConfig> {
-  // قراءة Primary Key صغيرة ودقيقة عبر كل الـ Routes؛ مفيش إعدادات قديمة.
-  return sanitizePointsConfig(await readSetting("points"));
+  const cached = cacheGet<PointsConfig>(KEY_POINTS, SETTINGS_TTL_MS);
+  if (cached) return cached;
+  return cacheSet(KEY_POINTS, sanitizePointsConfig(await readSetting("points")));
 }
 
 export async function savePointsConfig(input: unknown): Promise<PointsConfig> {
   const value = sanitizePointsConfig(input);
   await writeSetting("points", value);
+  cacheDel(KEY_POINTS);
   return value;
 }
 
 export async function getAnnouncement(): Promise<Announcement> {
-  return sanitizeAnnouncement(await readSetting("announcement"));
+  const cached = cacheGet<Announcement>(KEY_ANNOUNCEMENT, SETTINGS_TTL_MS);
+  if (cached) return cached;
+  return cacheSet(KEY_ANNOUNCEMENT, sanitizeAnnouncement(await readSetting("announcement")));
 }
 
 export async function saveAnnouncement(input: unknown): Promise<Announcement> {
   const value = sanitizeAnnouncement(input);
   await writeSetting("announcement", value);
+  cacheDel(KEY_ANNOUNCEMENT);
   return value;
 }
 
 /* ---------------- النقاط ---------------- */
 
 /** يضيف/يخصم نقاط مع سجل كامل. الرصيد مش بيقل عن صفر. */
+export function invalidateLeaderboardCache(): void {
+  cacheDel(KEY_LEADERBOARD);
+}
+
 export async function awardPoints(studentId: string, delta: number, reason: string, meta?: Record<string, unknown>): Promise<void> {
   if (!Number.isInteger(delta) || delta === 0) return;
   await db.transaction(async (tx) => {
@@ -95,7 +107,7 @@ export async function awardPoints(studentId: string, delta: number, reason: stri
       .set({ points: sql`greatest(${students.points} + ${delta}, 0)` })
       .where(eq(students.id, studentId));
   });
-  await bumpLeaderboardVersion();
+  cacheDel(KEY_LEADERBOARD);
 }
 
 /**
@@ -109,7 +121,7 @@ export async function dailyCheckIn(studentId: string): Promise<CheckInResult> {
 
   return db.transaction(async (tx) => {
     const rows = await tx
-      .select({ lastDay: students.lastActiveDate, streak: students.streakCount, longest: students.longestStreak, points: students.points })
+      .select({ lastDay: students.lastActiveDate, streak: students.streakCount, longest: students.longestStreak })
       .from(students)
       .where(eq(students.id, studentId))
       .limit(1)
@@ -119,7 +131,7 @@ export async function dailyCheckIn(studentId: string): Promise<CheckInResult> {
     if (!me) throw new Error("student not found");
 
     if (me.lastDay === today) {
-      return { alreadyDone: true, awarded: 0, streak: me.streak, longestStreak: me.longest, pointsBalance: me.points };
+      return { alreadyDone: true, awarded: 0, streak: me.streak, longestStreak: me.longest };
     }
 
     const streak = me.lastDay === yesterday ? me.streak + 1 : 1;
@@ -130,7 +142,7 @@ export async function dailyCheckIn(studentId: string): Promise<CheckInResult> {
       (streak === 7 ? cfg.milestone7 : 0) +
       (streak === 30 ? cfg.milestone30 : 0);
 
-    const updated = await tx
+    await tx
       .update(students)
       .set({
         lastActiveDate: today,
@@ -138,8 +150,7 @@ export async function dailyCheckIn(studentId: string): Promise<CheckInResult> {
         longestStreak: longest,
         points: sql`${students.points} + ${bonus}`,
       })
-      .where(eq(students.id, studentId))
-      .returning({ points: students.points });
+      .where(eq(students.id, studentId));
 
     await tx.insert(pointEvents).values({
       id: newId("pev"),
@@ -150,55 +161,36 @@ export async function dailyCheckIn(studentId: string): Promise<CheckInResult> {
       createdAt: new Date(),
     });
 
-    return { alreadyDone: false, awarded: bonus, streak, longestStreak: longest, pointsBalance: updated[0]?.points ?? 0 };
-  }).then(async (result) => {
-    await bumpLeaderboardVersion();
-    return result;
+    cacheDel(KEY_LEADERBOARD);
+    return { alreadyDone: false, awarded: bonus, streak, longestStreak: longest };
   });
 }
 
 /* ---------------- المتصدرين ---------------- */
 
-async function leaderboardVersion(): Promise<number> {
-  const value = await readSetting(LEADERBOARD_VERSION_KEY);
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
-}
-
-/** رقم VERSION في الداتابيز يوحّد الكاش بين كل الـ Routes ونسخ السيرفر. */
-async function bumpLeaderboardVersion(): Promise<void> {
-  await db.execute(sql`
-    INSERT INTO app_settings (key, value, updated_at)
-    VALUES ('leaderboard_version', to_jsonb(1), now())
-    ON CONFLICT (key) DO UPDATE
-    SET value = to_jsonb(COALESCE((app_settings.value #>> '{}')::int, 0) + 1), updated_at = now()
-  `);
-  leaderboardCache = null;
-}
-
 export async function getLeaderboard(limit = 10): Promise<LeaderRow[]> {
   const size = Math.min(Math.max(1, Math.floor(limit)), LEADERBOARD_SIZE);
-  const version = await leaderboardVersion();
-  if (leaderboardCache?.version === version) return leaderboardCache.rows.slice(0, size);
-
-  const rows = await db
-    .select({
-      id: students.id,
-      name: students.name,
-      handle: students.handle,
-      grade: students.grade,
-      gender: students.gender,
-      governorate: students.governorate,
-      avatarKey: students.avatarKey,
-      points: students.points,
-      streakCount: students.streakCount,
-      badges: students.badges,
-    })
-    .from(students)
-    .where(and(ne(students.role, "owner"), eq(students.status, "active")))
-    .orderBy(desc(students.points), asc(students.createdAt))
-    .limit(LEADERBOARD_SIZE);
-
-  leaderboardCache = { version, rows };
+  let rows = cacheGet<LeaderRow[]>(KEY_LEADERBOARD, LEADERBOARD_TTL_MS);
+  if (!rows) {
+    rows = await db
+      .select({
+        id: students.id,
+        name: students.name,
+        handle: students.handle,
+        grade: students.grade,
+        gender: students.gender,
+        governorate: students.governorate,
+        avatarKey: students.avatarKey,
+        points: students.points,
+        streakCount: students.streakCount,
+        badges: students.badges,
+      })
+      .from(students)
+      .where(and(ne(students.role, "owner"), eq(students.status, "active")))
+      .orderBy(desc(students.points), asc(students.createdAt))
+      .limit(LEADERBOARD_SIZE);
+    cacheSet(KEY_LEADERBOARD, rows);
+  }
   return rows.slice(0, size);
 }
 
