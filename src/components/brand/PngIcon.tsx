@@ -74,6 +74,7 @@ export const PNG_ICON_NAMES = [
   "Info",
   "Download",
   "RefreshCw",
+  "Printer",
 ] as const;
 
 export type PngIconName = (typeof PNG_ICON_NAMES)[number];

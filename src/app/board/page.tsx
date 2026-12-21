@@ -10,6 +10,7 @@ import {
   getTopStudents,
 } from "@/db/queries";
 import { getCurrentStudent } from "@/lib/session";
+import { cleanParam } from "@/lib/api-security";
 import type { PostKind } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
@@ -34,11 +35,11 @@ export default async function BoardPage({
 
   const kind: PostKind | "all" =
     params.kind === "lesson" || params.kind === "request" ? params.kind : "all";
-  const subject = params.subject && params.subject.trim() ? params.subject.trim() : "الكل";
-  const q = params.q?.trim() ?? "";
+  const subject = cleanParam(params.subject, 60) || "الكل";
+  const q = cleanParam(params.q, 80);
 
   const me = await getCurrentStudent();
-  const grade = params.grade?.trim() || me?.grade || "الكل";
+  const grade = cleanParam(params.grade, 40) || me?.grade || "الكل";
   const [items, stats, subjects, top] = await Promise.all([
     getFeed({ kind, subject, grade, q, viewerId: me?.id ?? null, limit: 30 }),
     getBoardStats(),

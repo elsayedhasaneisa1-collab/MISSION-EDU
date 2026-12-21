@@ -89,5 +89,6 @@ export const TriangleAlert = makePngIcon("TriangleAlert");
 export const Info = makePngIcon("Info");
 export const Download = makePngIcon("Download");
 export const RefreshCw = makePngIcon("RefreshCw");
+export const Printer = makePngIcon("Printer");
 
 export type LucideIcon = ComponentType<CompatibleIconProps>;

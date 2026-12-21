@@ -369,7 +369,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS students_handle_idx ON students (handle);
 CREATE UNIQUE INDEX IF NOT EXISTS students_phone_idx ON students (phone);
 CREATE UNIQUE INDEX IF NOT EXISTS students_email_idx ON students (email);
 CREATE INDEX IF NOT EXISTS students_points_idx ON students (points);
-CREATE INDEX IF NOT EXISTS students_points_rank_idx ON students (points DESC, created_at ASC);
 CREATE INDEX IF NOT EXISTS sessions_student_idx ON sessions (student_id);
 CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions (expires_at);
 CREATE UNIQUE INDEX IF NOT EXISTS social_links_platform_idx ON social_links (platform);
@@ -383,6 +382,7 @@ CREATE INDEX IF NOT EXISTS replies_post_idx ON replies (post_id);
 CREATE INDEX IF NOT EXISTS replies_student_idx ON replies (student_id);
 CREATE UNIQUE INDEX IF NOT EXISTS reactions_unique_idx ON reactions (post_id, student_id, kind);
 CREATE INDEX IF NOT EXISTS point_events_student_idx ON point_events (student_id, created_at);
+CREATE INDEX IF NOT EXISTS point_events_created_idx ON point_events (created_at);
 CREATE INDEX IF NOT EXISTS admin_logs_created_idx ON admin_logs (created_at);
 
 -- ============================================================

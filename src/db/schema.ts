@@ -59,7 +59,6 @@ export const students = pgTable(
     uniqueIndex("students_phone_idx").on(t.phone),
     uniqueIndex("students_email_idx").on(t.email),
     index("students_points_idx").on(t.points),
-    index("students_points_rank_idx").on(t.points, t.createdAt),
   ],
 );
 
@@ -177,7 +176,7 @@ export const pointEvents = pgTable(
     meta: text("meta"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("point_events_student_idx").on(t.studentId, t.createdAt)],
+  (t) => [index("point_events_student_idx").on(t.studentId, t.createdAt), index("point_events_created_idx").on(t.createdAt)],
 );
 
 /** سجل تحركات المالك/الإدارة */

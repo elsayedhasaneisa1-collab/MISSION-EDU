@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireOwner } from "@/lib/session";
-import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
+import { assertSameOrigin, cleanParam, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
+import { sanitizeText } from "@/lib/utils";
 import {
   deletePost,
   deleteReply,
@@ -30,7 +31,7 @@ function fail(error: string, status = 400) {
 }
 
 function text(value: unknown, max: number): string {
-  return typeof value === "string" ? value.trim().slice(0, max) : "";
+  return sanitizeText(value, max);
 }
 
 function targetTypeFor(action: string): string {
@@ -44,8 +45,8 @@ function targetTypeFor(action: string): string {
 export async function GET(req: Request) {
   const owner = await requireOwner();
   if (!owner) return fail("هذه الصفحة للمالك فقط", 403);
-  const q = new URL(req.url).searchParams.get("q") ?? undefined;
-  return NextResponse.json(await getAdminOverview(q?.slice(0, 60)), { headers: NO_STORE });
+  const q = cleanParam(new URL(req.url).searchParams.get("q"), 60);
+  return NextResponse.json(await getAdminOverview(q || undefined), { headers: NO_STORE });
 }
 
 /** لوحة المالك — تنفيذ الإجراءات. كل إجراء بيتسجل في admin_logs. */

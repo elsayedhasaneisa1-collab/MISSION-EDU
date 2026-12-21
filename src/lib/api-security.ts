@@ -7,6 +7,29 @@ export class PayloadTooLargeError extends Error {
   }
 }
 
+export class InvalidBodyError extends Error {
+  constructor() {
+    super("invalid body");
+    this.name = "InvalidBodyError";
+  }
+}
+
+/** يزيل محارف التحكم (بما فيها NUL) لأن PostgreSQL يرفضها ويكسر الاستعلام. */
+export function stripControl(value: string): string {
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+}
+
+/** تنظيف معاملات الاستعلام قبل استخدامها في البحث أو الفلترة. */
+export function cleanParam(value: string | null | undefined, max = 60): string {
+  if (typeof value !== "string") return "";
+  return stripControl(value).trim().slice(0, max);
+}
+
+/** يضمن أن الجسم كائن JSON عادي وليس null أو مصفوفة أو نصاً. */
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 const trustProxy = () => process.env.TRUST_PROXY === "true";
 
 /**
@@ -100,13 +123,18 @@ export async function readJsonLimited<T = unknown>(req: Request, maxBytes = 16_3
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return JSON.parse(new TextDecoder().decode(bytes)) as T;
+  const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  if (!isPlainObject(parsed)) throw new InvalidBodyError();
+  return parsed as T;
 }
 
 /** استجابة موحّدة لأخطاء قراءة الجسم؛ 413 للحجم الزائد و400 لـ JSON التالف. */
 export function securityErrorResponse(error: unknown): NextResponse | null {
   if (error instanceof PayloadTooLargeError) {
     return NextResponse.json({ error: "حجم الطلب أكبر من المسموح" }, { status: 413 });
+  }
+  if (error instanceof InvalidBodyError) {
+    return NextResponse.json({ error: "بيانات الطلب يجب أن تكون كائن JSON صحيح" }, { status: 400 });
   }
   if (error instanceof SyntaxError) {
     return NextResponse.json({ error: "صيغة JSON غير صحيحة" }, { status: 400 });
