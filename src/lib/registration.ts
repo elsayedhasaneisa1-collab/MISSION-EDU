@@ -28,10 +28,9 @@ export const GOVERNORATES = [
   "مطروح",
 ] as const;
 
-export const ACCOUNT_TYPES = [
-  { value: "student", label: "طالب" },
-  { value: "guardian", label: "ولي أمر" },
-  { value: "teacher", label: "معلم" },
+export const GENDERS = [
+  { value: "male", label: "ذكر" },
+  { value: "female", label: "أنثى" },
 ] as const;
 
 export const REGISTRATION_GRADES = ["أولى ثانوي", "تانية ثانوي", "تالتة ثانوي"] as const;

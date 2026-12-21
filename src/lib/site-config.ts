@@ -429,7 +429,7 @@ export const siteConfig = {
   cta: {
     heading: "يلا.. افتح حسابك وابدأ",
     body: "في أقل من دقيقة هتكون جوه اللوحة: تنشر أول شرح، أو تكتب أول طلب مساعدة، وتشوف الزمايل بيتفاعلوا معاك.",
-    primary: { label: "اعمل حساب مجاناً", href: "/register" },
+    primary: { label: "اعمل حساب مجاناً", href: "/board?mode=join" },
     secondary: { label: "تصفح الشروحات", href: "/board" },
     seal: "مجاني للأبد",
   },
@@ -465,16 +465,16 @@ export const siteConfig = {
           { label: "لوحة الطلاب", href: "/board" },
           { label: "الشروحات", href: "/board?kind=lesson" },
           { label: "طلبات المساعدة", href: "/board?kind=request" },
-          { label: "انشئ حساب", href: "/register" },
+          { label: "انشئ حساب", href: "/board?mode=join" },
         ],
       },
       {
         title: "الموقع",
         links: [
-          { label: "الخدمات", href: "/#services" },
-          { label: "إزاي بنشتغل", href: "/#how" },
+          { label: "الخدمات", href: "#services" },
+          { label: "إزاي بنشتغل", href: "#how" },
           { label: "المسارات الدراسية", href: "/learn" },
-          { label: "الهوية البصرية", href: "/#preview" },
+          { label: "الهوية البصرية", href: "#preview" },
         ],
       },
       {
@@ -488,9 +488,9 @@ export const siteConfig = {
       },
     ],
     legal: [
-      { label: "الأسئلة الشائعة", href: "/#faq" },
-      { label: "تواصل معانا", href: "/#contact" },
-      { label: "قواعد النشر", href: "/#services" },
+      { label: "سياسة الخصوصية", href: "#" },
+      { label: "شروط الاستخدام", href: "#" },
+      { label: "قواعد النشر", href: "#" },
     ],
     rights: "كل الحقوق محفوظة",
   },

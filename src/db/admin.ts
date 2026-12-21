@@ -13,6 +13,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
         phone: students.phone,
         governorate: students.governorate,
         accountType: students.accountType,
+        gender: students.gender,
         role: students.role,
         status: students.status,
         points: students.points,

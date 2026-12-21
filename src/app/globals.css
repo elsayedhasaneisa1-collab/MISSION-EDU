@@ -382,3 +382,15 @@ p {
     transform: none;
   }
 }
+
+/* على الهاتف: اخفِ مسار الـ scrollbar الجانبي مع إبقاء السحب والتمرير متاحين. */
+@media (max-width: 767px) {
+  html {
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}

@@ -537,9 +537,9 @@ export function BoardClient({
   );
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-cream">
+    <div className="relative min-h-screen overflow-x-clip bg-cream">
       {/* خلفية */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] overflow-hidden" aria-hidden="true">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px]" aria-hidden="true">
         <div className="dot-pattern absolute inset-0 text-ink opacity-[0.06]" />
         <div className="blob-cobalt absolute -right-16 top-0 h-64 w-64" />
         <div className="blob-lime absolute -left-10 top-24 h-64 w-64" />
@@ -602,7 +602,7 @@ export function BoardClient({
           </dl>
         </div>
 
-        <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="mt-7 grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           {/* العمود الرئيسي */}
           <div className="min-w-0">
             {/* أدوات الفلترة */}
@@ -725,7 +725,7 @@ export function BoardClient({
                 </div>
               </div>
             ) : (
-              <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-[repeat(2,minmax(0,1fr))]">
+              <div className="mt-6 grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2">
                 {items.map((post) => (
                   <motion.div
                     key={post.id}
@@ -750,7 +750,7 @@ export function BoardClient({
           </div>
 
           {/* السايدبار */}
-          <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-[84px] lg:self-start">
+          <aside className="min-w-0 flex flex-col gap-5 lg:sticky lg:top-[84px] lg:self-start">
             {/* بطاقة الحساب */}
             {me ? (
               <div className="rounded-card border-[3px] border-ink bg-ink p-4 text-cream shadow-pop-lime">

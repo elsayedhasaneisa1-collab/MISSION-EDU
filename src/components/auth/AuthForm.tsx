@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowLeft, Eye, EyeOff, Lock, User } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { ACCOUNT_TYPES, GOVERNORATES, REGISTRATION_GRADES, isValidEgyptianPhone, normalizePhone, normalizeUsername } from "@/lib/registration";
+import { GENDERS, GOVERNORATES, REGISTRATION_GRADES, isValidEgyptianPhone, normalizePhone, normalizeUsername } from "@/lib/registration";
 import type { FeedAuthor } from "@/lib/board-types";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +26,7 @@ export function AuthForm({
     name: "",
     phone: "",
     governorate: "القاهرة",
-    accountType: "student",
+    gender: "",
     grade: "تالتة ثانوي",
     handle: "",
     password: "",
@@ -42,6 +42,7 @@ export function AuthForm({
     if (mode === "register") {
       if (form.name.trim().length < 3) return setError("اكتب اسمك كامل (٣ حروف على الأقل)");
       if (!isValidEgyptianPhone(form.phone)) return setError("اكتب رقم موبايل مصري صحيح يبدأ بـ 010 أو 011 أو 012 أو 015");
+      if (!GENDERS.some((item) => item.value === form.gender)) return setError("اختار النوع");
       if (!REGISTRATION_GRADES.includes(form.grade as (typeof REGISTRATION_GRADES)[number])) return setError("اختار الصف الدراسي");
       if (normalizeUsername(form.handle).length < 3) return setError("اليوزر لازم ٣ حروف أو أرقام إنجليزية على الأقل");
       if (form.password.length < 8) return setError("كلمة المرور لازم ٨ حروف على الأقل");
@@ -113,8 +114,9 @@ export function AuthForm({
           </label>
           <label className="flex flex-col gap-1.5">
             <span className={label}>النوع</span>
-            <select className={field} value={form.accountType} onChange={(e) => update("accountType", e.target.value)}>
-              {ACCOUNT_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            <select className={field} value={form.gender} onChange={(e) => update("gender", e.target.value)} required>
+              <option value="" disabled>اختار النوع</option>
+              {GENDERS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>
           </label>
           <label className="flex flex-col gap-1.5">

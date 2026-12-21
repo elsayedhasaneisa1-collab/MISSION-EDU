@@ -5,6 +5,7 @@ export type AdminUser = {
   phone: string | null;
   governorate: string | null;
   accountType: string;
+  gender: string;
   role: string;
   status: string;
   points: number;

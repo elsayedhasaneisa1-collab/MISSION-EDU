@@ -28,6 +28,7 @@ export async function ensureOwnerAccount(): Promise<Student | null> {
     phone: process.env.OWNER_PHONE?.trim() || null,
     governorate,
     accountType: "owner",
+    gender: "unspecified",
     passwordHash: hashPassword(password),
     role: "owner",
     status: "active",

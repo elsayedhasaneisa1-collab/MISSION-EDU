@@ -129,7 +129,7 @@ export function AdminDashboard({
                   </span>
                 </div>
                 <p className="mt-2 break-words text-[11.5px] font-semibold leading-relaxed text-ink/70">
-                  {user.governorate ?? "بدون محافظة"} · {user.accountType === "student" ? "طالب" : user.accountType === "guardian" ? "ولي أمر" : user.accountType === "teacher" ? "معلم" : "مالك"}
+                  {user.governorate ?? "بدون محافظة"} · {user.gender === "male" ? "ذكر" : user.gender === "female" ? "أنثى" : "غير محدد"}
                   {user.phone ? ` · ${user.phone}` : ""}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">

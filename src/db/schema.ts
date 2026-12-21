@@ -30,6 +30,7 @@ export const students = pgTable(
     phone: text("phone"),
     governorate: text("governorate"),
     accountType: varchar("account_type", { length: 16 }).notNull().default("student"),
+    gender: varchar("gender", { length: 12 }).notNull().default("unspecified"),
     passwordHash: text("password_hash"),
     role: varchar("role", { length: 16 }).notNull().default("student"),
     status: varchar("status", { length: 16 }).notNull().default("active"),

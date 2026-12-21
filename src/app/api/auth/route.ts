@@ -3,7 +3,7 @@ import { clearSession, setSession } from "@/lib/session";
 import { createStudent, getStudentByHandle, getStudentByPhone, toPublicStudent } from "@/db/queries";
 import { ensureOwnerAccount } from "@/db/owner";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { ACCOUNT_TYPES, GOVERNORATES, REGISTRATION_GRADES, isValidEgyptianPhone, normalizePhone, normalizeUsername } from "@/lib/registration";
+import { GENDERS, GOVERNORATES, REGISTRATION_GRADES, isValidEgyptianPhone, normalizePhone, normalizeUsername } from "@/lib/registration";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,7 @@ type Body = {
   phone?: string;
   governorate?: string;
   accountType?: string;
+  gender?: string;
   grade?: string;
   password?: string;
   confirmPassword?: string;
@@ -65,7 +66,7 @@ export async function POST(req: Request) {
   const name = (body.name ?? "").trim();
   const phone = normalizePhone(body.phone ?? "");
   const governorate = (body.governorate ?? "").trim();
-  const accountType = (body.accountType ?? "student").trim();
+  const gender = (body.gender ?? "").trim();
   const grade = (body.grade ?? "").trim();
   const handle = normalizeUsername(body.handle ?? "");
   const password = body.password ?? "";
@@ -73,7 +74,7 @@ export async function POST(req: Request) {
   if (name.length < 3) return jsonError("اكتب اسمك كامل (٣ حروف على الأقل)");
   if (!isValidEgyptianPhone(phone)) return jsonError("رقم الموبايل المصري غير صحيح");
   if (!GOVERNORATES.includes(governorate as (typeof GOVERNORATES)[number])) return jsonError("اختار محافظة من القائمة");
-  if (!ACCOUNT_TYPES.some((item) => item.value === accountType)) return jsonError("اختار نوع الحساب");
+  if (!GENDERS.some((item) => item.value === gender)) return jsonError("اختار النوع");
   if (!REGISTRATION_GRADES.includes(grade as (typeof REGISTRATION_GRADES)[number])) return jsonError("اختار الصف الدراسي");
   if (handle.length < 3) return jsonError("اليوزر لازم ٣ حروف إنجليزية أو أرقام على الأقل");
   if (password.length < 8) return jsonError("كلمة المرور لازم ٨ حروف على الأقل");
@@ -90,7 +91,8 @@ export async function POST(req: Request) {
       governorate,
       city: governorate,
       phone,
-      accountType,
+      accountType: "student",
+      gender,
       passwordHash: hashPassword(password),
     });
     await setSession(student.id);

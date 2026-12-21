@@ -201,6 +201,7 @@ export function toPublicStudent(student: Student) {
     governorate: student.governorate,
     phone: student.phone,
     accountType: student.accountType,
+    gender: student.gender,
     role: student.role,
     status: student.status,
     tone: student.tone,
@@ -222,6 +223,7 @@ export async function createStudent(input: {
   governorate?: string;
   phone?: string;
   accountType?: string;
+  gender?: string;
   passwordHash?: string;
   tone?: string;
 }) {
@@ -242,6 +244,7 @@ export async function createStudent(input: {
     phone: input.phone?.trim() || null,
     governorate: input.governorate?.trim().slice(0, 40) ?? input.city?.trim().slice(0, 40) ?? null,
     accountType: input.accountType ?? "student",
+    gender: input.gender ?? "unspecified",
     passwordHash: input.passwordHash ?? null,
     role: "student",
     status: "active",
