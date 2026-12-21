@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { ensureSeed, getBoardStats, getFeed, getSubjectsInUse, getTopStudents, createPost, getStudentById } from "@/db/queries";
 import { getPointsConfig } from "@/db/points";
 import { getSessionStudentId } from "@/lib/session";
-import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
-import { parseYouTubeId } from "@/lib/utils";
+import { assertSameOrigin, cleanParam, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
+import { parseYouTubeId, sanitizeText } from "@/lib/utils";
 import type { PostKind } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +31,9 @@ export async function GET(req: Request) {
   const kindParam = url.searchParams.get("kind");
   const kind: PostKind | "all" =
     kindParam === "lesson" || kindParam === "request" ? kindParam : "all";
-  const subject = url.searchParams.get("subject") ?? undefined;
-  const grade = url.searchParams.get("grade") ?? undefined;
-  const q = (url.searchParams.get("q") ?? "").slice(0, 80) || undefined;
+  const subject = cleanParam(url.searchParams.get("subject"), 60) || undefined;
+  const grade = cleanParam(url.searchParams.get("grade"), 40) || undefined;
+  const q = cleanParam(url.searchParams.get("q"), 80) || undefined;
 
   await ensureSeed();
 
@@ -80,9 +80,9 @@ export async function POST(req: Request) {
   }
 
   const kind: PostKind = payload.kind === "request" ? "request" : "lesson";
-  const title = (payload.title ?? "").trim();
-  const subject = (payload.subject ?? "").trim();
-  const body = (payload.body ?? "").trim();
+  const title = sanitizeText(payload.title, 140);
+  const subject = sanitizeText(payload.subject, 60);
+  const body = sanitizeText(payload.body, 2000);
 
   if (title.length < 6) {
     return NextResponse.json({ error: "العنوان قصير.. اكتب عنوان واضح (٦ حروف على الأقل)" }, { status: 400 });
@@ -108,8 +108,8 @@ export async function POST(req: Request) {
     subject,
     body,
     grade: payload.grade,
-    youtubeUrl: payload.youtubeUrl,
-    tags: Array.isArray(payload.tags) ? payload.tags.filter(Boolean).slice(0, 6) : [],
+    youtubeUrl: typeof payload.youtubeUrl === "string" ? payload.youtubeUrl.slice(0, 300) : undefined,
+    tags: Array.isArray(payload.tags) ? payload.tags.map((tag) => sanitizeText(tag, 24)).filter(Boolean).slice(0, 6) : [],
   });
 
   const [actor, cfg] = await Promise.all([getStudentById(studentId), getPointsConfig()]);

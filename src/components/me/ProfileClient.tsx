@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Flame, Lock, Shield } from "lucide-react";
+import Link from "next/link";
+import { Bookmark, CircleCheck, Flame, Lock, Shield, Sparkles, Trophy } from "lucide-react";
 import { PlayerCard } from "@/components/gamification/PlayerCard";
-import { ShareProfileButton } from "@/components/gamification/ShareProfileButton";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/ToastProvider";
 import { REASON_LABELS, avatarSrc, type LevelInfo, defaultAvatarKey } from "@/lib/gamification";
@@ -23,6 +23,9 @@ type ProfileStudent = {
 };
 
 type AvatarOption = { key: string; src: string; minLevel: number };
+type BadgeItem = { key: string; label: string; description: string; earned: boolean };
+type MissionItem = { key: string; label: string; done: boolean };
+type SavedItem = { id: string; title: string; subject: string; kind: string };
 type LedgerItem = { id: string; delta: number; reason: string; createdAt: string };
 
 export function ProfileClient({
@@ -30,11 +33,19 @@ export function ProfileClient({
   level,
   avatarOptions,
   ledger,
+  badges = [],
+  missions = [],
+  saved = [],
+  weeklyRank = null,
 }: {
   student: ProfileStudent;
   level: LevelInfo;
   avatarOptions: AvatarOption[];
   ledger: LedgerItem[];
+  badges?: BadgeItem[];
+  missions?: MissionItem[];
+  saved?: SavedItem[];
+  weeklyRank?: number | null;
 }) {
   const toast = useToast();
   const [avatarKey, setAvatarKey] = useState(student.avatarKey ?? defaultAvatarKey(student.gender));
@@ -102,16 +113,25 @@ export function ProfileClient({
           avatarKey={avatarKey}
           points={student.points}
           streakCount={student.streakCount}
+          badges={badges.filter((badge) => badge.earned).map((badge) => badge.label)}
+          rank={weeklyRank ?? undefined}
         />
 
-        <div className="grid grid-cols-2 gap-2">
-          <a
-            href={`/u/${student.handle}`}
-            className="press-pop inline-flex min-h-[44px] items-center justify-center rounded-full border-[3px] border-ink bg-paper px-3 text-[12.5px] font-extrabold text-ink shadow-pop-sm"
+        <div className="rounded-card border-[3px] border-ink bg-cobalt p-4 text-cream shadow-pop">
+          <p className="flex items-center gap-2 font-lalezar text-[18px]">
+            <Trophy className="h-5 w-5 text-lime" aria-hidden="true" />
+            {weeklyRank ? `ترتيبك هذا الأسبوع #${weeklyRank.toLocaleString("ar-EG")}` : "لسه مفيش نقاط هذا الأسبوع"}
+          </p>
+          <p className="mt-1.5 text-[12.5px] font-bold text-cream/90">
+            اجمع نقاط من الدخول اليومي والشروحات والردود، وخليك في قايمة أوائل الأسبوع.
+          </p>
+          <Link
+            href="/certificate"
+            className="press-pop mt-3 inline-flex min-h-[42px] items-center gap-2 rounded-full border-2 border-ink bg-lime px-4 text-[12.5px] font-extrabold text-ink shadow-pop-sm"
           >
-            البطاقة العامة
-          </a>
-          <ShareProfileButton handle={student.handle} />
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            استخرج شهادة إنجاز
+          </Link>
         </div>
 
         <section className="grid grid-cols-2 gap-3" aria-label="الاستريك">
@@ -185,6 +205,79 @@ export function ProfileClient({
             })}
           </ul>
         </section>
+
+        {missions.length > 0 ? (
+          <section className="rounded-card border-[3px] border-ink bg-butter p-4 shadow-pop sm:p-5" aria-labelledby="missions-title">
+            <h2 id="missions-title" className="flex items-center gap-2 font-lalezar text-[20px] text-ink">
+              <Flame className="h-5 w-5 text-vermilion" aria-hidden="true" />
+              مهام النهاردة
+            </h2>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+              {missions.map((mission) => (
+                <li
+                  key={mission.key}
+                  className={cn(
+                    "flex min-h-[54px] items-center gap-2.5 rounded-btn border-2 p-3 text-[12.5px] font-extrabold",
+                    mission.done ? "border-ink bg-lime text-ink" : "border-ink/20 bg-paper text-ink/75",
+                  )}
+                >
+                  <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-ink", mission.done ? "bg-ink text-lime" : "bg-cream text-ink/50")}>
+                    <CircleCheck className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  {mission.label}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {badges.length > 0 ? (
+          <section className="rounded-card border-[3px] border-ink bg-paper p-4 shadow-pop sm:p-5" aria-labelledby="badges-title">
+            <h2 id="badges-title" className="flex items-center gap-2 font-lalezar text-[20px] text-ink">
+              <Trophy className="h-5 w-5 text-cobalt" aria-hidden="true" />
+              شارات الإنجاز ({badges.filter((badge) => badge.earned).length.toLocaleString("ar-EG")}/{badges.length.toLocaleString("ar-EG")})
+            </h2>
+            <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
+              {badges.map((badge) => (
+                <li
+                  key={badge.key}
+                  className={cn(
+                    "flex min-w-0 items-start gap-2.5 rounded-btn border-2 p-3",
+                    badge.earned ? "border-ink bg-lime/45" : "border-ink/15 bg-cream",
+                  )}
+                >
+                  <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-ink", badge.earned ? "bg-cobalt text-cream" : "bg-butter text-ink/45")}>
+                    {badge.earned ? <Sparkles className="h-4 w-4" aria-hidden="true" /> : <Lock className="h-4 w-4" aria-hidden="true" />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className={cn("block text-[13.5px] font-extrabold", badge.earned ? "text-ink" : "text-ink/65")}>{badge.label}</span>
+                    <span className="block text-[11.5px] font-semibold leading-relaxed text-ink/60">{badge.description}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {saved.length > 0 ? (
+          <section className="rounded-card border-[3px] border-ink bg-paper p-4 shadow-pop sm:p-5" aria-labelledby="saved-title">
+            <h2 id="saved-title" className="flex items-center gap-2 font-lalezar text-[20px] text-ink">
+              <Bookmark className="h-5 w-5 text-vermilion" aria-hidden="true" />
+              محفوظاتي للمراجعة
+            </h2>
+            <ul className="mt-3 divide-y-2 divide-dashed divide-ink/15">
+              {saved.map((item) => (
+                <li key={item.id} className="flex items-center gap-3 py-2.5">
+                  <span className="rounded-full border-2 border-ink bg-lime px-2.5 py-0.5 text-[11px] font-extrabold text-ink">{item.subject}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-extrabold text-ink">{item.title}</span>
+                  <Link href={`/board?subject=${encodeURIComponent(item.subject)}`} className="shrink-0 text-[11.5px] font-extrabold text-cobalt underline underline-offset-4">
+                    افتح
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <section className="rounded-card border-[3px] border-ink bg-paper p-4 shadow-pop sm:p-5" aria-labelledby="ledger-title">
           <h2 id="ledger-title" className="font-lalezar text-[20px] text-ink">آخر حركات النقاط</h2>

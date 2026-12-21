@@ -5,6 +5,7 @@ import { getSessionStudentId, getCurrentStudent } from "@/lib/session";
 import { db } from "@/db";
 import { posts } from "@/db/schema";
 import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
+import { sanitizeText } from "@/lib/utils";
 import { parseYouTubeId } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -32,19 +33,22 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "بيانات مش مفهومة" }, { status: 400 });
   }
 
+  const postId = sanitizeText(payload.postId, 32);
+  const replyId = sanitizeText(payload.replyId, 32);
+
   if (payload.action === "accept") {
-    if (!payload.replyId) {
+    if (!replyId) {
       return NextResponse.json({ error: "مفيش رد محدد" }, { status: 400 });
     }
-    const accepted = await acceptReply(payload.replyId, studentId);
+    const accepted = await acceptReply(replyId, studentId);
     if (!accepted) {
       return NextResponse.json({ error: "مش مسموح لك تعمل كده" }, { status: 403 });
     }
     return NextResponse.json({ ok: true, replyId: accepted });
   }
 
-  const body = (payload.body ?? "").trim();
-  if (!payload.postId) {
+  const body = sanitizeText(payload.body, 1200);
+  if (!postId) {
     return NextResponse.json({ error: "مفيش منشور محدد" }, { status: 400 });
   }
   if (body.length < 3) {
@@ -53,7 +57,7 @@ export async function POST(req: Request) {
   const postRows = await db
     .select({ id: posts.id, moderationStatus: posts.moderationStatus })
     .from(posts)
-    .where(eq(posts.id, payload.postId))
+    .where(eq(posts.id, postId))
     .limit(1);
   if (!postRows[0] || postRows[0].moderationStatus !== "visible") {
     return NextResponse.json({ error: "المنشور غير متاح للرد" }, { status: 404 });
@@ -63,10 +67,10 @@ export async function POST(req: Request) {
   }
 
   const reply = await createReply({
-    postId: payload.postId,
+    postId,
     studentId,
     body,
-    youtubeUrl: payload.youtubeUrl,
+    youtubeUrl: typeof payload.youtubeUrl === "string" ? payload.youtubeUrl.slice(0, 300) : undefined,
   });
 
   const me = await getCurrentStudent();

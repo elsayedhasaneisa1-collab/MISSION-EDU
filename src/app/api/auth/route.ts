@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sanitizeText } from "@/lib/utils";
 import { clearSession, setSession } from "@/lib/session";
 import {
   createStudent,
@@ -34,6 +35,10 @@ type Body = {
   confirmPassword?: string;
 };
 
+function rawString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
 function jsonError(error: string, status = 400) {
   return NextResponse.json({ error }, { status });
 }
@@ -51,7 +56,7 @@ export async function POST(req: Request) {
     return jsonError("بيانات مش مفهومة");
   }
 
-  const action = body.action ?? "register";
+  const action = sanitizeText(body.action, 20) || "register";
   const scope = action === "adminLogin" ? "admin-auth" : "auth";
   if (!rateLimit(clientKey(req, scope), action === "login" || action === "adminLogin" ? 8 : 5, 60_000)) {
     return jsonError("محاولات كتيرة، استنى دقيقة وجرب تاني", 429);
@@ -64,11 +69,11 @@ export async function POST(req: Request) {
 
   if (action === "adminLogin") {
     await ensureOwnerAccount();
-    const email = (body.email ?? "").trim().toLowerCase();
+    const email = sanitizeText(body.email, 254).toLowerCase();
     const handle = normalizeUsername(body.handle ?? "");
     const owner = email ? await getStudentByEmail(email) : handle ? await getStudentByHandle(handle) : null;
 
-    if (!owner || owner.role !== "owner" || !verifyPassword(body.password ?? "", owner.passwordHash)) {
+    if (!owner || owner.role !== "owner" || !verifyPassword(rawString(body.password), owner.passwordHash)) {
       return jsonError("بيانات دخول المالك غير صحيحة", 401);
     }
     if (owner.status !== "active") return jsonError("الحساب موقوف", 403);
@@ -78,11 +83,11 @@ export async function POST(req: Request) {
   }
 
   if (action === "login") {
-    const phone = normalizePhone(body.phone ?? "");
+    const phone = normalizePhone(body.phone);
     if (!isValidEgyptianPhone(phone)) return jsonError("اكتب رقم الموبايل الصحيح", 400);
 
     const student = await getStudentByPhone(phone);
-    if (!student || !verifyPassword(body.password ?? "", student.passwordHash)) {
+    if (!student || !verifyPassword(rawString(body.password), student.passwordHash)) {
       return jsonError("رقم الموبايل أو كلمة المرور غير صحيحة", 401);
     }
     if (student.status !== "active") return jsonError("الحساب موقوف، تواصل مع المالك", 403);
@@ -92,14 +97,14 @@ export async function POST(req: Request) {
   }
 
   // التسجيل العام لا يمكنه إنشاء owner.
-  const name = (body.name ?? "").trim();
-  const phone = normalizePhone(body.phone ?? "");
-  const email = (body.email ?? "").trim().toLowerCase();
-  const governorate = (body.governorate ?? "").trim();
-  const gender = (body.gender ?? "").trim();
-  const grade = (body.grade ?? "").trim();
-  const handle = normalizeUsername(body.handle ?? "");
-  const password = body.password ?? "";
+  const name = sanitizeText(body.name, 60);
+  const phone = normalizePhone(body.phone);
+  const email = sanitizeText(body.email, 254).toLowerCase();
+  const governorate = sanitizeText(body.governorate, 40);
+  const gender = sanitizeText(body.gender, 20);
+  const grade = sanitizeText(body.grade, 40);
+  const handle = normalizeUsername(body.handle);
+  const password = rawString(body.password);
 
   if (name.length < 3) return jsonError("اكتب اسمك كامل (٣ حروف على الأقل)");
   if (!isValidEgyptianPhone(phone)) return jsonError("رقم الموبايل المصري غير صحيح");
@@ -108,7 +113,7 @@ export async function POST(req: Request) {
   if (!REGISTRATION_GRADES.includes(grade as (typeof REGISTRATION_GRADES)[number])) return jsonError("اختار الصف الدراسي");
   if (handle.length < 3) return jsonError("اليوزر لازم ٣ حروف إنجليزية أو أرقام على الأقل");
   if (password.length < 8) return jsonError("كلمة المرور لازم ٨ حروف على الأقل");
-  if (body.confirmPassword !== undefined && password !== body.confirmPassword) {
+  if (body.confirmPassword !== undefined && password !== rawString(body.confirmPassword)) {
     return jsonError("كلمة المرور وتأكيدها مش متطابقين");
   }
 

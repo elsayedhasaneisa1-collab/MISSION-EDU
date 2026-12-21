@@ -3,6 +3,7 @@ import { requireOwner } from "@/lib/session";
 import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
 import { deleteSocialLink, toggleSocialLink, upsertSocialLink } from "@/db/social";
 import { logAdmin } from "@/db/points";
+import { sanitizeText } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -25,27 +26,32 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "بيانات غير صحيحة" }, { status: 400 });
   }
 
+  const action = sanitizeText(body.action, 20);
+  const linkId = sanitizeText(body.id, 32);
+
   try {
-    if (body.action === "toggle" && body.id) {
-      const ok = await toggleSocialLink(body.id, body.isActive ?? true);
-      if (ok) await logAdmin(owner.id, "toggleSocial", "social", body.id, String(body.isActive ?? ""));
+    if (action === "toggle" && linkId) {
+      const ok = await toggleSocialLink(linkId, body.isActive ?? true);
+      if (ok) await logAdmin(owner.id, "toggleSocial", "social", linkId, String(body.isActive ?? ""));
       return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "الرابط غير موجود" }, { status: 404 });
     }
-    if (body.action === "delete" && body.id) {
-      const ok = await deleteSocialLink(body.id);
-      if (ok) await logAdmin(owner.id, "deleteSocial", "social", body.id);
+    if (action === "delete" && linkId) {
+      const ok = await deleteSocialLink(linkId);
+      if (ok) await logAdmin(owner.id, "deleteSocial", "social", linkId);
       return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "الرابط غير موجود" }, { status: 404 });
     }
-    if (body.action === "upsert") {
-      if (!body.platform || !body.url?.trim()) {
+    if (action === "upsert") {
+      const platform = sanitizeText(body.platform, 32);
+      const url = sanitizeText(body.url, 500);
+      if (!platform || !url) {
         return NextResponse.json({ error: "اختار المنصة واكتب الرابط" }, { status: 400 });
       }
       const link = await upsertSocialLink({
-        id: body.id,
-        platform: body.platform,
-        label: body.label,
-        url: body.url,
-        isActive: body.isActive,
+        id: linkId || undefined,
+        platform,
+        label: sanitizeText(body.label, 60) || undefined,
+        url,
+        isActive: typeof body.isActive === "boolean" ? body.isActive : undefined,
       });
       await logAdmin(owner.id, "upsertSocial", "social", link.id, link.url);
       return NextResponse.json({ ok: true, link });

@@ -35,7 +35,8 @@ export const GENDERS = [
 
 export const REGISTRATION_GRADES = ["أولى ثانوي", "تانية ثانوي", "تالتة ثانوي"] as const;
 
-export function normalizePhone(value: string): string {
+export function normalizePhone(value: unknown): string {
+  if (typeof value !== "string") return "";
   const arabicDigits = "٠١٢٣٤٥٦٧٨٩";
   const normalized = value
     .trim()
@@ -45,11 +46,12 @@ export function normalizePhone(value: string): string {
   return normalized;
 }
 
-export function isValidEgyptianPhone(value: string): boolean {
+export function isValidEgyptianPhone(value: unknown): boolean {
   return /^01[0125][0-9]{8}$/.test(normalizePhone(value));
 }
 
-export function normalizeUsername(value: string): string {
+export function normalizeUsername(value: unknown): string {
+  if (typeof value !== "string") return "";
   return value
     .trim()
     .toLowerCase()
