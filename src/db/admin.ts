@@ -122,7 +122,6 @@ export async function setUserStatus(id: string, status: "active" | "suspended"):
     .where(and(eq(students.id, id), ne(students.role, "owner")))
     .returning({ id: students.id });
   if (rows.length > 0 && status === "suspended") {
-    // الإيقاف يلغي كل الجلسات فوراً
     await db.delete(sessions).where(eq(sessions.studentId, id));
   }
   return rows.length > 0;
@@ -147,7 +146,9 @@ export async function updateUser(
 
 export async function setUserPassword(id: string, passwordHash: string): Promise<boolean> {
   const rows = await db.update(students).set({ passwordHash }).where(eq(students.id, id)).returning({ id: students.id });
-  if (rows.length > 0) await db.delete(sessions).where(eq(sessions.studentId, id));
+  if (rows.length > 0) {
+    await db.delete(sessions).where(eq(sessions.studentId, id));
+  }
   return rows.length > 0;
 }
 

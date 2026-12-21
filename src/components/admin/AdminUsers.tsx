@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { PlayerCard } from "@/components/gamification/PlayerCard";
 import { Button } from "@/components/ui/Button";
+import { SelectField } from "@/components/ui/SelectField";
 import type { AdminUser } from "@/lib/admin-types";
 import { AVATARS, avatarGender, levelInfo } from "@/lib/gamification";
 import { GENDERS, GOVERNORATES, REGISTRATION_GRADES } from "@/lib/registration";
@@ -172,52 +173,40 @@ function UserCard({ user, act, busy }: { user: AdminUser; act: AdminAct; busy: s
                 <input className={field} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} minLength={3} maxLength={60} required />
               </label>
               <div className="grid grid-cols-2 gap-2">
-                <label className="grid gap-1 text-[12px] font-extrabold text-ink">
-                  الصف
-                  <select className={field} value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value })}>
-                    {REGISTRATION_GRADES.map((g) => (
-                      <option key={g} value={g}>
-                        {g}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="grid gap-1 text-[12px] font-extrabold text-ink">
-                  النوع
-                  <select
-                    className={field}
-                    value={form.gender}
-                    onChange={(e) => setForm({ ...form, gender: e.target.value, avatarKey: "" })}
-                  >
-                    {GENDERS.map((g) => (
-                      <option key={g.value} value={g.value}>
-                        {g.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <SelectField
+                  label="الصف"
+                  value={form.grade}
+                  onChange={(grade) => setForm({ ...form, grade })}
+                  options={REGISTRATION_GRADES.map((grade) => ({ value: grade, label: grade }))}
+                />
+                <SelectField
+                  label="النوع"
+                  value={form.gender}
+                  onChange={(gender) => setForm({ ...form, gender, avatarKey: "" })}
+                  options={GENDERS.map((gender) => ({ value: gender.value, label: gender.label }))}
+                />
               </div>
-              <label className="grid gap-1 text-[12px] font-extrabold text-ink">
-                المحافظة
-                <select className={field} value={form.governorate} onChange={(e) => setForm({ ...form, governorate: e.target.value })}>
-                  {GOVERNORATES.map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-[12px] font-extrabold text-ink">
-                الأفاتار
-                <select className={field} value={form.avatarKey} onChange={(e) => setForm({ ...form, avatarKey: e.target.value })}>
-                  <option value="">— تلقائي حسب النوع —</option>
-                  {avatars.map((a) => (
-                    <option key={a.key} value={a.key}>
-                      {a.key} (مستوى {a.minLevel})
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <SelectField
+                label="المحافظة"
+                value={form.governorate}
+                onChange={(governorate) => setForm({ ...form, governorate })}
+                options={GOVERNORATES.map((governorate) => ({ value: governorate, label: governorate }))}
+                searchable
+              />
+              <SelectField
+                label="الأفاتار"
+                value={form.avatarKey}
+                onChange={(avatarKey) => setForm({ ...form, avatarKey })}
+                options={[
+                  { value: "", label: "— تلقائي حسب النوع —" },
+                  ...avatars.map((avatar) => ({
+                    value: avatar.key,
+                    label: avatar.key,
+                    hint: `يفتح عند المستوى ${avatar.minLevel}`,
+                  })),
+                ]}
+                searchable
+              />
               <Button type="submit" variant="primary" size="sm" disabled={isBusy("updateUser")}>
                 حفظ البيانات
               </Button>

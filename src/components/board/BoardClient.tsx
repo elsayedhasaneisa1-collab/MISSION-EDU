@@ -8,22 +8,21 @@ import {
   Filter,
   GraduationCap,
   LogOut,
-  MapPin,
-  Medal,
   Plus,
   Search,
   User,
   Sparkles,
-  Trophy,
   Video,
   X,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Avatar, PostCard } from "@/components/board/PostCard";
+import { motion, useReducedMotion } from "motion/react";
+import { PostCard } from "@/components/board/PostCard";
+import { PublishComposer } from "@/components/board/PublishComposer";
 import { AuthForm } from "@/components/auth/AuthForm";
 import { useToast } from "@/components/ui/ToastProvider";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { ActionDialog, ConfirmDialog } from "@/components/ui/ActionDialog";
 import { PlayerCard } from "@/components/gamification/PlayerCard";
 import { Leaderboard } from "@/components/gamification/Leaderboard";
 import { siteConfig } from "@/lib/site-config";
@@ -41,7 +40,7 @@ import {
 } from "@/lib/board-types";
 
 type Filters = { kind: "all" | "lesson" | "request"; subject: string; grade: string; q: string };
-type ModalKind = "auth" | "publish" | null;
+type ModalKind = "auth" | "publish" | "logout" | null;
 
 async function api<T>(url: string, body?: unknown): Promise<{ ok: boolean; data?: T; error?: string }> {
   try {
@@ -56,280 +55,6 @@ async function api<T>(url: string, body?: unknown): Promise<{ ok: boolean; data?
   } catch {
     return { ok: false, error: "الاتصال بالمنصة مقطوع.. جرّب تاني" };
   }
-}
-
-/* ==================== Modal ==================== */
-function Modal({
-  open,
-  onClose,
-  title,
-  children,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  children: React.ReactNode;
-}) {
-  const reduce = useReducedMotion();
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    panelRef.current?.focus();
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [open, onClose]);
-
-  return (
-    <AnimatePresence>
-      {open ? (
-        <motion.div
-          className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/70 sm:items-center sm:p-6"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: reduce ? 0 : 0.2 }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) onClose();
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-label={title}
-        >
-          <motion.div
-            ref={panelRef}
-            tabIndex={-1}
-            className="pb-safe relative max-h-[92dvh] w-full max-w-[560px] overflow-y-auto rounded-t-[28px] border-[3px] border-b-0 border-ink bg-cream p-5 pt-3 shadow-pop-lg outline-none sm:max-h-[88dvh] sm:rounded-hero sm:border-b-[3px] sm:p-7"
-            initial={reduce ? { opacity: 1 } : { opacity: 0, y: 60 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: 60 }}
-            transition={{ type: "spring", stiffness: 210, damping: 22 }}
-          >
-            <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-ink/25 sm:hidden" aria-hidden="true" />
-            <div className="sticky top-0 z-10 -mx-5 mb-4 flex items-start justify-between gap-3 bg-cream px-5 pb-2 sm:static sm:mx-0 sm:px-0">
-              <h2 className="font-lalezar text-[24px] leading-tight text-ink">{title}</h2>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="إغلاق"
-                className="press-pop grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-ink bg-paper text-ink shadow-pop-sm hover:bg-vermilion hover:text-ink"
-              >
-                <X className="h-4.5 w-4.5" strokeWidth={2.4} />
-              </button>
-            </div>
-            {children}
-          </motion.div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
-  );
-}
-
-/* ==================== Publish form ==================== */
-function PublishForm({
-  defaultKind,
-  onDone,
-  onClose,
-}: {
-  defaultKind: "lesson" | "request";
-  onDone: (post: FeedPost, msg: string) => void;
-  onClose: () => void;
-}) {
-  const [kind, setKind] = useState<"lesson" | "request">(defaultKind);
-  const [form, setForm] = useState({
-    title: "",
-    subject: SUBJECTS[0],
-    grade: GRADES[2],
-    youtubeUrl: "",
-    body: "",
-    tags: "",
-  });
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    const res = await api<{ post: FeedPost }>("/api/posts", {
-      kind,
-      ...form,
-      tags: form.tags
-        .split(/[،,]+/)
-        .map((t) => t.trim())
-        .filter(Boolean),
-    });
-    setBusy(false);
-    if (!res.ok || !res.data) {
-      setError(res.error ?? "حصلت مشكلة");
-      return;
-    }
-    const raw = res.data.post;
-    onDone(
-      {
-        ...raw,
-        author: {
-          id: "",
-          name: "",
-          handle: "",
-          grade: raw.grade ?? "",
-          city: null,
-          tone: "cobalt",
-          points: 0,
-          badges: [],
-        },
-        likes: 0,
-        saves: 0,
-        replyCount: 0,
-        likedByViewer: false,
-        savedByViewer: false,
-        replies: [],
-      },
-      kind === "lesson" ? "تمام! شرحك اتنشر على اللوحة" : "طلبك اتنشر.. الزمايل هيشوفوه دلوقتي",
-    );
-    onClose();
-  };
-
-  const field =
-    "min-h-[46px] w-full rounded-btn border-2 border-ink bg-paper px-3.5 text-[14px] font-semibold text-ink outline-none placeholder:text-ink/62 focus:border-cobalt";
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      <div className="flex gap-2 rounded-full border-2 border-ink bg-paper p-1.5">
-        <button
-          type="button"
-          onClick={() => setKind("lesson")}
-          className={cn(
-            "flex flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-[13.5px] font-extrabold transition-colors",
-            kind === "lesson" ? "bg-cobalt text-cream" : "text-ink/70 hover:bg-butter",
-          )}
-        >
-          <Video className="h-4 w-4" strokeWidth={2.2} />
-          أنشر شرح فيديو
-        </button>
-        <button
-          type="button"
-          onClick={() => setKind("request")}
-          className={cn(
-            "flex flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-[13.5px] font-extrabold transition-colors",
-            kind === "request" ? "bg-vermilion text-ink" : "text-ink/70 hover:bg-butter",
-          )}
-        >
-          <CircleHelp className="h-4 w-4" strokeWidth={2.2} />
-          أطلب مساعدة
-        </button>
-      </div>
-
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[12.5px] font-extrabold text-ink/75">
-          {kind === "lesson" ? "عنوان الشرح" : "عنوان الطلب"}
-        </span>
-        <input
-          className={field}
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
-          placeholder={kind === "lesson" ? "شرح قاعدة كذا + حل مسائل" : "مش فاهم درس كذا، حد يشرحلي؟"}
-          required
-          minLength={6}
-          maxLength={140}
-        />
-      </label>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] font-extrabold text-ink/75">المادة</span>
-          <select
-            className={field}
-            value={form.subject}
-            onChange={(e) => setForm({ ...form, subject: e.target.value })}
-          >
-            {SUBJECTS.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] font-extrabold text-ink/75">الصف</span>
-          <select
-            className={field}
-            value={form.grade}
-            onChange={(e) => setForm({ ...form, grade: e.target.value })}
-          >
-            {GRADES.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {kind === "lesson" ? (
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] font-extrabold text-ink/75">رابط فيديو يوتيوب</span>
-          <input
-            className={field}
-            dir="ltr"
-            value={form.youtubeUrl}
-            onChange={(e) => setForm({ ...form, youtubeUrl: e.target.value })}
-            placeholder="https://www.youtube.com/watch?v=..."
-            required
-          />
-          <span className="text-[11.5px] font-semibold text-ink/62">
-            بنحوّل الرابط لمشغّل جوه البطاقة تلقائياً
-          </span>
-        </label>
-      ) : null}
-
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[12.5px] font-extrabold text-ink/75">
-          {kind === "lesson" ? "تفاصيل الشرح وأهم النقاط" : "اكتب تفاصيل طلبك بالظبط"}
-        </span>
-        <textarea
-          className={cn(field, "min-h-[120px] resize-y py-3 leading-relaxed")}
-          value={form.body}
-          onChange={(e) => setForm({ ...form, body: e.target.value.slice(0, 1800) })}
-          placeholder={
-            kind === "lesson"
-              ? "ملخص الشرح، أهم ٥ نقاط، الصفحة في الكتاب، ومستوى الصعوبة…"
-              : "الجزء اللي واقف قدامك، وإيه اللي جربته لحد دلوقتي…"
-          }
-          required
-          minLength={kind === "lesson" ? 20 : 15}
-        />
-      </label>
-
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[12.5px] font-extrabold text-ink/75">وسوم (افصل بفاصلة)</span>
-        <input
-          className={field}
-          value={form.tags}
-          onChange={(e) => setForm({ ...form, tags: e.target.value })}
-          placeholder="مسائل، ملخص، مراجعة"
-        />
-      </label>
-
-      {error ? (
-        <p className="rounded-btn border-2 border-ink bg-vermilion px-3.5 py-2.5 text-[13px] font-extrabold text-ink">
-          {error}
-        </p>
-      ) : null}
-
-      <Button type="submit" variant={kind === "lesson" ? "primary" : "vermilion"} size="lg" disabled={busy}>
-        {busy ? "بينشر…" : kind === "lesson" ? "انشر الشرح" : "انشر الطلب"}
-      </Button>
-    </form>
-  );
 }
 
 /* ==================== Board ==================== */
@@ -446,7 +171,8 @@ export function BoardClient({
     });
     if (res.ok && res.data) {
       patchPost(postId, { likes: res.data.likes, saves: res.data.saves });
-      if (kind === "like" && res.data.active) notify("تم الإعجاب.. شكراً على التفاعل");
+      if (kind === "like") notify(res.data.active ? "تم الإعجاب.. صاحب الشرح كسب نقاط" : "اتشال الإعجاب", res.data.active ? "lime" : "vermilion");
+      if (kind === "save") notify(res.data.active ? "اتحفظ في قائمتك" : "اتشال من المحفوظات", "lime");
     } else {
       patchPost(postId, {
         likedByViewer: post.likedByViewer,
@@ -514,10 +240,19 @@ export function BoardClient({
     return true;
   };
 
+  const [logoutBusy, setLogoutBusy] = useState(false);
+
   const logout = async () => {
-    await api("/api/auth", { action: "logout" });
+    setLogoutBusy(true);
+    const result = await api("/api/auth", { action: "logout" });
+    setLogoutBusy(false);
+    if (!result.ok) {
+      notify(result.error ?? "مقدرناش نسجّل الخروج، جرّب تاني", "vermilion");
+      return;
+    }
     setMe(null);
-    notify("اتسجلت خروج.. مستنيينك ترجع");
+    setModal(null);
+    notify("اتسجلت خروج بأمان.. مستنيينك ترجع", "lime");
   };
 
   const openPublish = (kind: "lesson" | "request") => {
@@ -771,7 +506,7 @@ export function BoardClient({
                   </Link>
                   <button
                     type="button"
-                    onClick={logout}
+                    onClick={() => setModal("logout")}
                     className="press-pop inline-flex min-h-[40px] items-center gap-1.5 rounded-full border-2 border-ink bg-ink px-4 text-[12.5px] font-extrabold text-lime shadow-pop-sm"
                   >
                     <LogOut className="h-3.5 w-3.5" strokeWidth={2.3} aria-hidden="true" />
@@ -814,8 +549,8 @@ export function BoardClient({
               </ul>
             </div>
 
-            <ButtonLink href="/#preview" variant="paper" size="sm" className="w-full">
-              شوف الهوية البصرية للمنصة
+            <ButtonLink href="/offline-game.html" variant="paper" size="sm" className="w-full">
+              العب كلمة السر أوفلاين
             </ButtonLink>
             <Link
               href="/"
@@ -827,25 +562,34 @@ export function BoardClient({
         </div>
       </div>
 
-      {/* المودالات */}
-      <Modal open={modal === "auth"} onClose={() => setModal(null)} title="حسابك على مِشِن إيدو">
+      {/* النوافذ الموحّدة لكل الإجراءات */}
+      <ActionDialog
+        open={modal === "auth"}
+        onClose={() => setModal(null)}
+        title="حسابك على مِشِن إيدو"
+        description="سجّل دخولك برقم الموبايل، أو اعمل حساب جديد وابدأ تكسب نقاط."
+        icon={<User className="h-5 w-5" aria-hidden="true" />}
+      >
         <AuthForm
           onDone={(student, msg) => {
             setMe(student);
             setModal(null);
-            notify(msg);
+            notify(msg, "lime");
           }}
         />
-      </Modal>
+      </ActionDialog>
 
-      <Modal
+      <ActionDialog
         open={modal === "publish"}
         onClose={() => setModal(null)}
         title={publishKind === "lesson" ? "انشر شرح فيديو" : "اطلب مساعدة من الزمايل"}
+        description="خطوتين بسيطين، وبعدها راجع منشورك قبل ما يظهر للطلاب."
+        icon={publishKind === "lesson" ? <Video className="h-5 w-5" aria-hidden="true" /> : <CircleHelp className="h-5 w-5" aria-hidden="true" />}
+        size="lg"
       >
-        <PublishForm
+        <PublishComposer
           defaultKind={publishKind}
-          onClose={() => setModal(null)}
+          onCancel={() => setModal(null)}
           onDone={(post, msg) => {
             setItems((list) =>
               me
@@ -861,6 +605,7 @@ export function BoardClient({
                         governorate: me.governorate ?? me.city ?? null,
                         gender: me.gender,
                         phone: me.phone,
+                        avatarKey: me.avatarKey,
                         tone: me.tone,
                         points: me.points,
                         badges: me.badges,
@@ -870,15 +615,28 @@ export function BoardClient({
                   ]
                 : list,
             );
-            setStats((s) => ({
-              ...s,
-              lessons: s.lessons + (post.kind === "lesson" ? 1 : 0),
-              requests: s.requests + (post.kind === "request" ? 1 : 0),
+            setStats((current) => ({
+              ...current,
+              lessons: current.lessons + (post.kind === "lesson" ? 1 : 0),
+              requests: current.requests + (post.kind === "request" ? 1 : 0),
             }));
-            notify(msg);
+            setModal(null);
+            notify(msg, "lime");
           }}
         />
-      </Modal>
+      </ActionDialog>
+
+      <ConfirmDialog
+        open={modal === "logout"}
+        title="تسجيل الخروج"
+        message="متأكد إنك عايز تسجّل خروج؟ نقاطك ومستواك واستريكك محفوظين على حسابك."
+        confirmLabel="نعم، سجّل خروج"
+        cancelLabel="فضل على المنصة"
+        tone="ink"
+        busy={logoutBusy}
+        onCancel={() => setModal(null)}
+        onConfirm={logout}
+      />
 
     </div>
   );

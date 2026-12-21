@@ -16,17 +16,33 @@ export const SOCIAL_PLATFORMS = [
 ] as const;
 
 function normalizeUrl(platform: string, value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
+  const trimmed = value.trim().slice(0, 500);
+  if (!trimmed) throw new Error("اكتب الرابط الأول");
+
   if (platform === "phone") {
-    const digits = trimmed.replace(/[\s-]/g, "");
+    const digits = trimmed.replace(/[\s()-]/g, "");
+    if (!/^\+?[0-9]{8,15}$/.test(digits)) throw new Error("رقم الهاتف غير صحيح");
     return digits.startsWith("+") ? `tel:${digits}` : `tel:+20${digits.replace(/^0/, "")}`;
   }
   if (platform === "email") {
-    return trimmed.startsWith("mailto:") ? trimmed : `mailto:${trimmed}`;
+    const email = trimmed.replace(/^mailto:/i, "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      throw new Error("البريد الإلكتروني غير صحيح");
+    }
+    return `mailto:${email.toLowerCase()}`;
   }
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
+
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    throw new Error("الرابط غير صالح");
+  }
+  if (parsed.protocol !== "https:" || !parsed.hostname.includes(".") || parsed.username || parsed.password) {
+    throw new Error("لازم رابط HTTPS صحيح بدون بيانات دخول");
+  }
+  return parsed.toString();
 }
 
 async function getActiveSocialLinksRaw(): Promise<PublicSocialLink[]> {

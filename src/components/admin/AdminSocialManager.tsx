@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { SocialIcon, type SocialId } from "@/components/brand/SocialIcon";
 import { Button } from "@/components/ui/Button";
+import { SelectField } from "@/components/ui/SelectField";
+import { ConfirmDialog } from "@/components/ui/ActionDialog";
 import type { AdminSocialLink } from "@/lib/admin-types";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +28,7 @@ export function AdminSocialManager({ initial }: { initial: AdminSocialLink[] }) 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const call = async (body: Record<string, unknown>) => {
     const response = await fetch("/api/admin/social", {
@@ -72,12 +75,17 @@ export function AdminSocialManager({ initial }: { initial: AdminSocialLink[] }) 
   };
 
   const remove = async (id: string) => {
-    if (!window.confirm("حذف الرابط نهائياً من الموقع؟")) return;
+    setBusy(true);
+    setError(null);
     try {
       await call({ action: "delete", id });
       setLinks((current) => current.filter((item) => item.id !== id));
+      setDeleteId(null);
+      setMessage("تم حذف الرابط");
     } catch (err) {
       setError(err instanceof Error ? err.message : "فشل الحذف");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -96,9 +104,12 @@ export function AdminSocialManager({ initial }: { initial: AdminSocialLink[] }) 
       </div>
 
       <form onSubmit={save} className="mt-4 grid gap-2.5 rounded-btn border-2 border-ink/15 bg-cream p-3 md:grid-cols-[170px_1fr_1fr_auto]">
-        <select className={field} value={platform} onChange={(e) => setPlatform(e.target.value as SocialId)} aria-label="المنصة">
-          {OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
+        <SelectField
+          label="المنصة"
+          value={platform}
+          onChange={(value) => setPlatform(value as SocialId)}
+          options={OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+        />
         <input className={field} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="الاسم المعروض (اختياري)" />
         <input className={field} dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={OPTIONS.find((o) => o.value === platform)?.placeholder} required />
         <Button type="submit" variant="primary" size="md" disabled={busy} icon={<Plus className="h-4 w-4" />}>{busy ? "حفظ…" : "إضافة"}</Button>
@@ -125,12 +136,24 @@ export function AdminSocialManager({ initial }: { initial: AdminSocialLink[] }) 
             <button type="button" onClick={() => toggle(link)} aria-pressed={link.isActive} className={cn("press-pop min-h-[36px] rounded-full border-2 border-ink px-3 text-[11px] font-extrabold", link.isActive ? "bg-lime text-ink" : "bg-paper text-ink")}>
               {link.isActive ? "ظاهر" : "مخفي"}
             </button>
-            <button type="button" onClick={() => remove(link.id)} aria-label={`حذف ${link.label}`} className="press-pop grid h-9 w-9 place-items-center rounded-full border-2 border-ink bg-vermilion text-ink">
+            <button type="button" onClick={() => setDeleteId(link.id)} aria-label={`حذف ${link.label}`} className="press-pop grid h-9 w-9 place-items-center rounded-full border-2 border-ink bg-vermilion text-ink">
               <Trash2 className="h-4 w-4" />
             </button>
           </li>
         ))}
       </ul>
+      <ConfirmDialog
+        open={deleteId !== null}
+        title="حذف رابط السوشيال"
+        message="الرابط هيختفي من الفوتر وصفحة التواصل. متأكد إنك عايز تحذفه؟"
+        confirmLabel="احذف الرابط"
+        tone="vermilion"
+        busy={busy}
+        onCancel={() => setDeleteId(null)}
+        onConfirm={() => {
+          if (deleteId) void remove(deleteId);
+        }}
+      />
     </section>
   );
 }

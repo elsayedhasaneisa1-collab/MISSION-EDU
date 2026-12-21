@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { getIcon } from "@/lib/icons";
 import { ButtonLink } from "@/components/ui/Button";
+import { SelectField } from "@/components/ui/SelectField";
 import { Reveal } from "@/components/ui/Reveal";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import type { FeedPost } from "@/lib/board-types";
@@ -284,16 +285,14 @@ export function LearningHub({
 
           <div className="flex flex-col justify-center rounded-card border-[3px] border-ink bg-butter p-5 shadow-pop sm:p-6">
             <p className="text-[12px] font-extrabold text-ink/62">خطة مناسبة لـ</p>
-            <label className="mt-2 flex flex-col gap-1.5">
-              <span className="sr-only">اختار صفك الدراسي</span>
-              <select
+            <div className="mt-2">
+              <SelectField
+                label="اختار صفك الدراسي"
                 value={grade}
-                onChange={(e) => setGrade(e.target.value)}
-                className="min-h-[46px] w-full rounded-btn border-2 border-ink bg-paper px-3.5 text-[14px] font-extrabold text-ink outline-none focus:border-cobalt"
-              >
-                {GRADE_OPTIONS.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
+                onChange={setGrade}
+                options={GRADE_OPTIONS.map((item) => ({ value: item, label: item }))}
+              />
+            </div>
             <p className="mt-2 text-[11.5px] font-semibold leading-relaxed text-ink/70">
               اختار صفك عشان تفضل خطتك مضبوطة. ترتيب الوحدات مساعد للمذاكرة، والمنهج الرسمي هو المرجع الأساسي.
             </p>

@@ -340,47 +340,55 @@ export async function toggleReaction(input: {
   studentId: string;
   kind: ReactionKind;
 }) {
-  const existing = await db
-    .select()
-    .from(reactions)
-    .where(
-      and(
-        eq(reactions.postId, input.postId),
-        eq(reactions.studentId, input.studentId),
-        eq(reactions.kind, input.kind),
-      ),
-    )
-    .limit(1);
+  // قفل صف المنشور يمنع سباق الإعجاب المتزامن وازدواج النقاط.
+  const result = await db.transaction(async (tx) => {
+    const postRows = await tx
+      .select({ ownerId: posts.studentId })
+      .from(posts)
+      .where(eq(posts.id, input.postId))
+      .limit(1)
+      .for("update");
+    const ownerId = postRows[0]?.ownerId;
+    if (!ownerId) throw new Error("POST_NOT_FOUND");
 
-  if (existing.length > 0) {
-    await db.delete(reactions).where(eq(reactions.id, existing[0].id));
-    if (input.kind === "like") {
-      const owner = await db.select({ owner: posts.studentId }).from(posts).where(eq(posts.id, input.postId)).limit(1);
-      const ownerId = owner[0]?.owner;
-      if (ownerId && ownerId !== input.studentId) {
-        await awardPoints(ownerId, -(await getPointsConfig()).like, "like_removed", { postId: input.postId });
-      }
+    const existing = await tx
+      .select({ id: reactions.id })
+      .from(reactions)
+      .where(
+        and(
+          eq(reactions.postId, input.postId),
+          eq(reactions.studentId, input.studentId),
+          eq(reactions.kind, input.kind),
+        ),
+      )
+      .limit(1);
+
+    if (existing[0]) {
+      await tx.delete(reactions).where(eq(reactions.id, existing[0].id));
+      return { active: false, ownerId };
     }
-    return { active: false };
-  }
 
-  await db.insert(reactions).values({
-    id: newId("rct"),
-    postId: input.postId,
-    studentId: input.studentId,
-    kind: input.kind,
-    createdAt: new Date(),
+    await tx.insert(reactions).values({
+      id: newId("rct"),
+      postId: input.postId,
+      studentId: input.studentId,
+      kind: input.kind,
+      createdAt: new Date(),
+    });
+    return { active: true, ownerId };
   });
 
-  if (input.kind === "like") {
-    const postRows = await db.select({ studentId: posts.studentId }).from(posts).where(eq(posts.id, input.postId)).limit(1);
-    const ownerId = postRows[0]?.studentId;
-    if (ownerId && ownerId !== input.studentId) {
-      await awardPoints(ownerId, (await getPointsConfig()).like, "like", { postId: input.postId });
-    }
+  if (input.kind === "like" && result.ownerId !== input.studentId) {
+    const cfg = await getPointsConfig();
+    await awardPoints(
+      result.ownerId,
+      result.active ? cfg.like : -cfg.like,
+      result.active ? "like" : "like_removed",
+      { postId: input.postId },
+    );
   }
 
-  return { active: true };
+  return { active: result.active };
 }
 
 export async function setPostStatus(postId: string, studentId: string, status: "open" | "solved") {

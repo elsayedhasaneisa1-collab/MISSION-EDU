@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { posts, reactions } from "@/db/schema";
 import { setPostStatus, toggleReaction } from "@/db/queries";
 import { getSessionStudentId } from "@/lib/session";
-import { assertSameOrigin, clientKey, rateLimit, readJsonLimited } from "@/lib/api-security";
+import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +37,9 @@ export async function POST(req: Request) {
   let payload: Body;
   try {
     payload = (await readJsonLimited(req)) as Body;
-  } catch {
+  } catch (error) {
+    const securityError = securityErrorResponse(error);
+    if (securityError) return securityError;
     return NextResponse.json({ error: "بيانات مش مفهومة" }, { status: 400 });
   }
 
@@ -64,7 +66,15 @@ export async function POST(req: Request) {
   }
 
   const kind = payload.kind === "save" ? "save" : "like";
-  const result = await toggleReaction({ postId: payload.postId, studentId, kind });
+  let result: { active: boolean };
+  try {
+    result = await toggleReaction({ postId: payload.postId, studentId, kind });
+  } catch (error) {
+    if (error instanceof Error && error.message === "POST_NOT_FOUND") {
+      return NextResponse.json({ error: "المنشور غير متاح" }, { status: 404 });
+    }
+    throw error;
+  }
   const counts = await countsFor(payload.postId);
 
   return NextResponse.json({
