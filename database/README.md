@@ -1,46 +1,28 @@
-# قاعدة بيانات MISSION EDU — PostgreSQL
+# قاعدة بيانات MISSION EDU
 
-## ملفات SQL
+ملف واحد يبني كل شيء: `mission-edu.sql`
 
-- `schema.sql`: بنية الجداول والفهارس والعلاقات فقط، بدون بيانات.
-- `reset.sql`: **يمسح كل الجداول والبيانات** ثم يعيد إنشاء البنية خفيفة ويضيف حساب المالك المحدد.
-- `owner.sql`: طريقة ترقية حساب موجود إلى مالك بدون مسح قاعدة البيانات.
+## ماذا يفعل الملف
 
-## إنشاء قاعدة جديدة
+1. يمسح جداول المنصة لو موجودة (**بياناتها هتتمسح**).
+2. ينشئ الجداول بكل القيود (PK / FK / CHECK) والفهارس، مطابقة لـ `src/db/schema.ts`.
+3. ينشئ حساب المالك (`elsayedhasaneisa1@gmail.com`) بكلمة مرور مخزنة كـ scrypt hash.
 
-```bash
-createdb mission_edu
-psql "postgresql://USER:PASSWORD@HOST:5432/mission_edu" -f database/reset.sql
-```
+الملف آمن للتشغيل أكتر من مرة، وبيشتغل على أي PostgreSQL (بدون أوامر `psql` خاصة، فينفع يتلصق في SQL Editor بتاع الاستضافة).
 
-أو استيراد البنية فقط:
+## التشغيل
 
 ```bash
-psql "postgresql://USER:PASSWORD@HOST:5432/mission_edu" -f database/schema.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/mission-edu.sql
 ```
 
-## حساب المالك
+## التحقق بعد التشغيل
 
-ملف `reset.sql` ينشئ المالك:
+```sql
+select count(*) from students where role = 'owner';   -- لازم 1
+select count(*) from information_schema.tables where table_schema = 'public';  -- لازم 6
+```
 
-- البريد: `elsayedhasaneisa1@gmail.com`
-- اليوزر: `elsayedhasaneisa`
-- كلمة المرور: هي الكلمة التي سلّمها صاحب المشروع في المحادثة، ولا تُكتب في المستودع؛ يخزن SQL الهاش فقط.
+## ملاحظة عن drizzle-kit
 
-لتغيير كلمة المرور لاحقاً بعد الدخول أو من قاعدة البيانات، استخدم API/إعداد الاستضافة أو أنشئ هاش scrypt جديداً بنفس صيغة `src/lib/password.ts`.
-
-## الجداول
-
-- `students`: الحسابات، الهاتف، البريد، المحافظة، النوع، كلمة المرور المشفّرة، الدور والحالة.
-- `sessions`: جلسات دخول بتوكن عشوائي وهاش SHA-256 وتاريخ انتهاء.
-- `social_links`: روابط السوشيال/التواصل التي يضيفها المالك من لوحة الإدارة.
-- `posts`: الشروحات وطلبات المساعدة وحالة المراجعة.
-- `replies`: الردود والإجابات.
-- `reactions`: الإعجابات والحفظ.
-
-## ملاحظات أمنية
-
-- لا ترفع ملف `.env` أو `DATABASE_URL` أو كلمات المرور الحقيقية إلى GitHub.
-- كلمات المرور تُخزّن كـ scrypt hash، والجلسات في كوكي HttpOnly.
-- كل إجراءات الإدارة تتحقق من `role = owner` على الخادم، وليس فقط من إخفاء الواجهة.
-- فعّل HTTPS واضبط `COOKIE_SECURE=true` في بيئة الإنتاج.
+`npx drizzle-kit push` بيعرض سطرين `ALTER ... SET DEFAULT '{}'::text[]` دايماً، وهما نفس الـ default الحالي (تصرف معروف في مقارنة drizzle للمصفوفات)، فمفيش تغيير فعلي.

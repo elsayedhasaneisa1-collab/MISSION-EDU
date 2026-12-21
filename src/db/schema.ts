@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   pgTable,
@@ -38,10 +39,15 @@ export const students = pgTable(
     bio: text("bio"),
     tone: varchar("tone", { length: 16 }).notNull().default("cobalt"),
     points: integer("points").notNull().default(0),
-    badges: text("badges").array().notNull().default(sql`ARRAY[]::text[]`),
+    badges: text("badges").array().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check("students_points_chk", sql`${t.points} >= 0`),
+    check("students_account_type_chk", sql`${t.accountType} IN ('student', 'owner')`),
+    check("students_gender_chk", sql`${t.gender} IN ('male', 'female', 'unspecified')`),
+    check("students_role_chk", sql`${t.role} IN ('student', 'owner')`),
+    check("students_status_chk", sql`${t.status} IN ('active', 'suspended')`),
     uniqueIndex("students_handle_idx").on(t.handle),
     uniqueIndex("students_phone_idx").on(t.phone),
     uniqueIndex("students_email_idx").on(t.email),
@@ -93,7 +99,7 @@ export const posts = pgTable(
     grade: text("grade"),
     youtubeUrl: text("youtube_url"),
     videoId: varchar("video_id", { length: 16 }),
-    tags: text("tags").array().notNull().default(sql`ARRAY[]::text[]`),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     status: varchar("status", { length: 12 }).notNull().default("open"),
     moderationStatus: varchar("moderation_status", { length: 16 }).notNull().default("visible"),
     views: integer("views").notNull().default(0),
@@ -105,6 +111,10 @@ export const posts = pgTable(
     index("posts_created_idx").on(t.createdAt),
     index("posts_student_idx").on(t.studentId),
     index("posts_moderation_idx").on(t.moderationStatus, t.createdAt),
+    check("posts_kind_chk", sql`${t.kind} IN ('lesson', 'request')`),
+    check("posts_status_chk", sql`${t.status} IN ('open', 'solved')`),
+    check("posts_moderation_chk", sql`${t.moderationStatus} IN ('visible', 'hidden')`),
+    check("posts_views_chk", sql`${t.views} >= 0`),
   ],
 );
 
@@ -140,7 +150,10 @@ export const reactions = pgTable(
     kind: varchar("kind", { length: 8 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("reactions_unique_idx").on(t.postId, t.studentId, t.kind)],
+  (t) => [
+    uniqueIndex("reactions_unique_idx").on(t.postId, t.studentId, t.kind),
+    check("reactions_kind_chk", sql`${t.kind} IN ('like', 'save')`),
+  ],
 );
 
 export type Student = typeof students.$inferSelect;

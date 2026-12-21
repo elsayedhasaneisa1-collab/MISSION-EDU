@@ -15,7 +15,7 @@
 | `NEXT_PUBLIC_SITE_URL` | نعم في الإنتاج | الدومين الحقيقي (مثلاً `https://mission.example`) لروابط Open Graph وسايت ماب وmanifest. |
 | `COOKIE_SECURE` | نعم في الإنتاج | `true` لو الموقع على HTTPS. لازم تكون `true` في الإنتاج. |
 | `DB_POOL_MAX` | لا | أقصى عدد اتصالات بالداتابيز (افتراضي 8). |
-| `OWNER_EMAIL` / `OWNER_PASSWORD` | لا | لإنشاء المالك تلقائياً لو مش موجود. الأفضل إنشاؤه من `database/reset.sql`. |
+| `OWNER_EMAIL` / `OWNER_PASSWORD` | لا | لإنشاء المالك تلقائياً لو مش موجود. الأفضل إنشاؤه من `database/mission-edu.sql`. |
 
 ملف `.env` **لا يُرفع** على GitHub. أضف المتغيرات من لوحة الاستضافة (Secrets/Environment Variables).
 
@@ -42,14 +42,14 @@ npm start            # يستمع على PORT (افتراضي 3000)
 ## إنشاء قاعدة بيانات نظيفة
 
 ```bash
-psql "$DATABASE_URL" -f database/reset.sql    # يمسح كل شيء وينشئ البنية + حساب المالك
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/mission-edu.sql    # يمسح ويبني كل شيء + حساب المالك
 ```
 
-تحذير: `reset.sql` يمسح كل البيانات. لتنظيف البيانات فقط مع الاحتفاظ بالمالك استخدم `database/purge-demo-data.sql`.
+تحذير: الملف ده بيمسح كل بيانات المنصة قبل ما يبنيها من جديد.
 
 ## حساب المالك
 
-- يُنشأ من `database/reset.sql` (كلمة المرور مخزنة كـ scrypt hash فقط).
+- يُنشأ من `database/mission-edu.sql` (كلمة المرور مخزنة كـ scrypt hash فقط).
 - لوحة المالك على `/admin` محمية على الخادم، ولا يوجد لها رابط في الواجهة العامة.
 
 ## ملاحظات النشر

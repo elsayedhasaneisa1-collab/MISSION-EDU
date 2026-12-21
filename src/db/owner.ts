@@ -11,7 +11,7 @@ export const OWNER_NAME = process.env.OWNER_NAME?.trim() || "EL-sayed Hasan";
 
 /**
  * يضمن وجود حساب المالك. كلمة المرور تُقرأ من OWNER_PASSWORD فقط على الخادم.
- * سكربت database/reset.sql ينشئ المالك أيضاً بهاش كلمة المرور المطلوبة.
+ * ملف database/mission-edu.sql ينشئ المالك أيضاً بهاش كلمة المرور المطلوبة.
  */
 async function ensureOwnerAccountOnce(): Promise<Student | null> {
   const byEmail = await db.select().from(students).where(eq(students.email, OWNER_EMAIL)).limit(1);
