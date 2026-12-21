@@ -4,8 +4,9 @@ import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { ButtonLink } from "@/components/ui/Button";
 import { getLedger } from "@/db/points";
+import { getSavedPosts, getStudentStats, getTodayActivity, getWeeklyLeaderboard } from "@/db/engagement";
 import { getCurrentStudent } from "@/lib/session";
-import { AVATARS, avatarGender, levelInfo } from "@/lib/gamification";
+import { AVATARS, BADGES, avatarGender, buildDailyMissions, earnedBadges, levelInfo } from "@/lib/gamification";
 import { pageMeta } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,26 @@ export const metadata = pageMeta("ملفي الشخصي", "بطاقتك، مست
 
 export default async function MePage() {
   const me = await getCurrentStudent();
+
+  let profileExtras = null;
+  if (me) {
+    const [stats, activity, saved, weekly, ledger] = await Promise.all([
+      getStudentStats(me.id),
+      getTodayActivity(me.id),
+      getSavedPosts(me.id, 6),
+      getWeeklyLeaderboard(50),
+      getLedger(me.id, 20),
+    ]);
+    const earned = earnedBadges(stats, { points: me.points, streak: me.streakCount, longestStreak: me.longestStreak });
+    const rankIndex = weekly.findIndex((row) => row.id === me.id);
+    profileExtras = {
+      badges: BADGES.map((badge) => ({ ...badge, earned: earned.some((item) => item.key === badge.key) })),
+      missions: buildDailyMissions(activity),
+      saved,
+      weeklyRank: rankIndex >= 0 ? rankIndex + 1 : null,
+      ledger,
+    };
+  }
 
   return (
     <>
@@ -59,7 +80,11 @@ export default async function MePage() {
                   src: a.src,
                   minLevel: a.minLevel,
                 }))}
-                ledger={await getLedger(me.id, 20)}
+                ledger={profileExtras?.ledger ?? []}
+                badges={profileExtras?.badges ?? []}
+                missions={profileExtras?.missions ?? []}
+                saved={profileExtras?.saved ?? []}
+                weeklyRank={profileExtras?.weeklyRank ?? null}
               />
             </>
           )}

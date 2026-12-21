@@ -169,6 +169,7 @@ CREATE INDEX replies_student_idx ON replies (student_id);
 CREATE UNIQUE INDEX reactions_unique_idx ON reactions (post_id, student_id, kind);
 
 CREATE INDEX point_events_student_idx ON point_events (student_id, created_at);
+CREATE INDEX point_events_created_idx ON point_events (created_at);
 CREATE INDEX admin_logs_created_idx   ON admin_logs (created_at);
 
 -- ---------- 4) حساب المالك ----------

@@ -16,9 +16,8 @@ import {
 } from "lucide-react";
 import { getIcon } from "@/lib/icons";
 import { ButtonLink } from "@/components/ui/Button";
-import { PopSelect } from "@/components/ui/PopSelect";
+import { SelectField } from "@/components/ui/SelectField";
 import { Reveal } from "@/components/ui/Reveal";
-import { GRADE_ITEMS } from "@/lib/registration";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import type { FeedPost } from "@/lib/board-types";
 import {
@@ -287,17 +286,11 @@ export function LearningHub({
           <div className="flex flex-col justify-center rounded-card border-[3px] border-ink bg-butter p-5 shadow-pop sm:p-6">
             <p className="text-[12px] font-extrabold text-ink/62">خطة مناسبة لـ</p>
             <div className="mt-2">
-              <PopSelect
-                sheetTitle="اختار صفك الدراسي"
+              <SelectField
+                label="اختار صفك الدراسي"
                 value={grade}
                 onChange={setGrade}
-                icon={<GraduationCap className="h-4 w-4" aria-hidden="true" />}
-                options={GRADE_ITEMS.map((item) => ({
-                  value: item.value,
-                  label: item.label,
-                  description: item.hint,
-                  badge: item.badge,
-                }))}
+                options={GRADE_OPTIONS.map((item) => ({ value: item, label: item }))}
               />
             </div>
             <p className="mt-2 text-[11.5px] font-semibold leading-relaxed text-ink/70">

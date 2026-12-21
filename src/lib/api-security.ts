@@ -1,10 +1,17 @@
 import { NextResponse } from "next/server";
 
+export class PayloadTooLargeError extends Error {
+  constructor() {
+    super("payload too large");
+    this.name = "PayloadTooLargeError";
+  }
+}
+
+const trustProxy = () => process.env.TRUST_PROXY === "true";
+
 /**
- * حماية الطلبات:
- * - فحص Origin لطلبات تغيير البيانات (حماية CSRF مع SameSite=Lax).
- * - حد لمعدل الطلبات في الذاكرة لكل IP وكل نطاق.
- * - قراءة JSON بحد أقصى للحجم لمنع استهلاك الذاكرة والداتابيز.
+ * فحص Origin لطلبات تغيير البيانات (حماية CSRF مع SameSite=Lax).
+ * Headers الخاصة بالبروكسي لا تُؤخذ إلا إذا فعّلها المسؤول صراحةً.
  */
 export function assertSameOrigin(req: Request): NextResponse | null {
   const origin = req.headers.get("origin");
@@ -12,7 +19,7 @@ export function assertSameOrigin(req: Request): NextResponse | null {
 
   try {
     const originHost = new URL(origin).host;
-    const forwardedHost = req.headers.get("x-forwarded-host");
+    const forwardedHost = trustProxy() ? req.headers.get("x-forwarded-host") : null;
     const host = forwardedHost?.split(",")[0]?.trim() || req.headers.get("host");
     if (host && originHost !== host) {
       return NextResponse.json({ error: "طلب غير مصرح به" }, { status: 403 });
@@ -24,43 +31,85 @@ export function assertSameOrigin(req: Request): NextResponse | null {
 }
 
 type Bucket = { count: number; resetAt: number };
-const globalRate = globalThis as typeof globalThis & { __missionEduRateBuckets?: Map<string, Bucket> };
+const buckets = new Map<string, Bucket>();
 const MAX_BUCKETS = 5000;
 
-function getBuckets(): Map<string, Bucket> {
-  if (!globalRate.__missionEduRateBuckets) {
-    globalRate.__missionEduRateBuckets = new Map<string, Bucket>();
+function touch(key: string, bucket: Bucket) {
+  buckets.delete(key);
+  buckets.set(key, bucket);
+  while (buckets.size > MAX_BUCKETS) {
+    const oldest = buckets.keys().next().value as string | undefined;
+    if (!oldest) break;
+    buckets.delete(oldest);
   }
-  return globalRate.__missionEduRateBuckets;
 }
 
-/** Rate limit مشترك عبر globalThis مع تنظيف دوري لمنع نمو الذاكرة. */
+/** Rate limit في الذاكرة لكل نسخة سيرفر، مع LRU محدود لمنع نمو الذاكرة. */
 export function rateLimit(key: string, limit = 12, windowMs = 60_000): boolean {
-  const buckets = getBuckets();
   const now = Date.now();
-  if (buckets.size > MAX_BUCKETS) {
-    for (const [k, v] of buckets) if (v.resetAt <= now) buckets.delete(k);
-  }
   const current = buckets.get(key);
   if (!current || current.resetAt <= now) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
+    touch(key, { count: 1, resetAt: now + windowMs });
     return true;
   }
   if (current.count >= limit) return false;
   current.count += 1;
+  touch(key, current);
   return true;
 }
 
 export function clientKey(req: Request, scope: string): string {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "local";
-  return `${scope}:${ip}`;
+  // افتراضياً لا نثق بهيدر قابل للتزوير. فعل TRUST_PROXY=true فقط خلف بروكسي موثوق.
+  const forwarded = trustProxy()
+    ? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip")
+    : null;
+  return `${scope}:${forwarded || "direct"}`;
 }
 
-/** يقرأ JSON بحد أقصى للحجم (افتراضياً 16KB). يرمي خطأ عند التجاوز. */
+/**
+ * يقرأ JSON بشكل متدرج ويتوقف فور تجاوز الحد بدل تحميل الجسم كله في الذاكرة.
+ */
 export async function readJsonLimited<T = unknown>(req: Request, maxBytes = 16_384): Promise<T> {
   const declared = Number(req.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declared) && declared > maxBytes) throw new Error("payload too large");
-  const text = await req.text();
-  if (new TextEncoder().encode(text).length > maxBytes) throw new Error("payload too large");
-  return JSON.parse(text) as T;
+  if (Number.isFinite(declared) && declared > maxBytes) throw new PayloadTooLargeError();
+
+  if (!req.body) throw new PayloadTooLargeError();
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new PayloadTooLargeError();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes)) as T;
+}
+
+/** استجابة موحّدة لأخطاء قراءة الجسم؛ 413 للحجم الزائد و400 لـ JSON التالف. */
+export function securityErrorResponse(error: unknown): NextResponse | null {
+  if (error instanceof PayloadTooLargeError) {
+    return NextResponse.json({ error: "حجم الطلب أكبر من المسموح" }, { status: 413 });
+  }
+  if (error instanceof SyntaxError) {
+    return NextResponse.json({ error: "صيغة JSON غير صحيحة" }, { status: 400 });
+  }
+  return null;
 }

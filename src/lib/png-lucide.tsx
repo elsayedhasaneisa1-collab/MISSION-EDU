@@ -89,11 +89,6 @@ export const TriangleAlert = makePngIcon("TriangleAlert");
 export const Info = makePngIcon("Info");
 export const Download = makePngIcon("Download");
 export const RefreshCw = makePngIcon("RefreshCw");
-export const Gamepad2 = makePngIcon("Gamepad2");
-export const Volume2 = makePngIcon("Volume2");
-export const VolumeX = makePngIcon("VolumeX");
-export const Pause = makePngIcon("Pause");
-export const WifiOff = makePngIcon("WifiOff");
-export const Wifi = makePngIcon("Wifi");
+export const Printer = makePngIcon("Printer");
 
 export type LucideIcon = ComponentType<CompatibleIconProps>;

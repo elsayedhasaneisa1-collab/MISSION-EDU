@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { acceptReply, createReply } from "@/db/queries";
-import { getPointsConfig } from "@/db/points";
 import { getSessionStudentId, getCurrentStudent } from "@/lib/session";
 import { db } from "@/db";
 import { posts } from "@/db/schema";
-import { assertSameOrigin, clientKey, rateLimit, readJsonLimited } from "@/lib/api-security";
+import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
 import { parseYouTubeId } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +26,9 @@ export async function POST(req: Request) {
   let payload: Body;
   try {
     payload = (await readJsonLimited(req)) as Body;
-  } catch {
+  } catch (error) {
+    const securityError = securityErrorResponse(error);
+    if (securityError) return securityError;
     return NextResponse.json({ error: "بيانات مش مفهومة" }, { status: 400 });
   }
 
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "اكتب رد مفيد (٣ حروف على الأقل)" }, { status: 400 });
   }
   const postRows = await db
-    .select({ id: posts.id, studentId: posts.studentId, moderationStatus: posts.moderationStatus })
+    .select({ id: posts.id, moderationStatus: posts.moderationStatus })
     .from(posts)
     .where(eq(posts.id, payload.postId))
     .limit(1);
@@ -68,13 +69,10 @@ export async function POST(req: Request) {
     youtubeUrl: payload.youtubeUrl,
   });
 
-  const [me, cfg] = await Promise.all([getCurrentStudent(), getPointsConfig()]);
-  const awardedPoints = postRows[0].studentId !== studentId ? cfg.reply : 0;
+  const me = await getCurrentStudent();
   return NextResponse.json(
     {
       ok: true,
-      awardedPoints,
-      currentPoints: me?.points ?? null,
       reply: {
         id: reply.id,
         body: reply.body,
@@ -89,9 +87,6 @@ export async function POST(req: Request) {
               handle: me.handle,
               grade: me.grade,
               city: me.city,
-              governorate: me.governorate,
-              gender: me.gender,
-              avatarKey: me.avatarKey,
               tone: me.tone,
               points: me.points,
               badges: me.badges,

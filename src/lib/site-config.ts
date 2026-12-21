@@ -75,6 +75,7 @@ export const siteConfig = {
       { label: "طريقة المذاكرة", href: "/learn" },
       { label: "لوحة الطلاب", href: "/board" },
       { label: "ملفي", href: "/me" },
+      { label: "لعبة أوفلاين", href: "/offline-game.html" },
       { label: "الخدمات", href: "/#services" },
       { label: "المميزات", href: "#features" },
     ] satisfies NavLink[],
@@ -474,7 +475,6 @@ export const siteConfig = {
           { label: "الخدمات", href: "/#services" },
           { label: "إزاي بنشتغل", href: "/#how" },
           { label: "المسارات الدراسية", href: "/learn" },
-          { label: "لعبة الأوفلاين", href: "/game" },
         ],
       },
       {

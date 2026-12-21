@@ -1,10 +1,9 @@
 import { pageMeta } from "@/lib/seo";
-import { AnnouncementBanner } from "@/components/gamification/AnnouncementBanner";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { LearningHub } from "@/components/learning/LearningHub";
 import { ensureSeed, getFeed } from "@/db/queries";
-import { LEARNING_PATHS, BRANCHES, GRADE_OPTIONS } from "@/lib/learning-catalog";
+import { LEARNING_PATHS, BRANCHES } from "@/lib/learning-catalog";
 import { getCurrentStudent } from "@/lib/session";
 import type { BranchFilter } from "@/lib/learning-catalog";
 
@@ -38,18 +37,14 @@ export default async function LearningPage({
     limit: 24,
   });
 
-  const validGrade =
-    me?.grade && (GRADE_OPTIONS as readonly string[]).includes(me.grade) ? me.grade : "تالتة ثانوي";
-
   return (
     <>
       <SiteHeader />
-      <AnnouncementBanner />
       <main id="main">
         <LearningHub
           lessons={lessons}
           studentId={me?.id ?? null}
-          initialGrade={validGrade}
+          initialGrade={me?.grade ?? "تالتة ثانوي"}
           initialBranch={branch}
           initialSubject={subject}
         />

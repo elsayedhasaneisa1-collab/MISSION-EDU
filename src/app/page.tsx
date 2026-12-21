@@ -10,6 +10,7 @@ import { FinalCta } from "@/components/site/FinalCta";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { LeaderboardSection } from "@/components/site/LeaderboardSection";
 import { AnnouncementBanner } from "@/components/gamification/AnnouncementBanner";
+import { OfflineGamePromo } from "@/components/site/OfflineGamePromo";
 import { ensureSeed, getBoardStats } from "@/db/queries";
 
 /**
@@ -39,6 +40,7 @@ export default async function HomePage() {
         <Features />
         <LeaderboardSection />
         <LearningPathsSection />
+        <OfflineGamePromo />
         <Faq />
         <FinalCta />
       </main>

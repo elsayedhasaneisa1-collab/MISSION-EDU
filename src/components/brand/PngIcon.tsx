@@ -74,12 +74,7 @@ export const PNG_ICON_NAMES = [
   "Info",
   "Download",
   "RefreshCw",
-  "Gamepad2",
-  "Volume2",
-  "VolumeX",
-  "Pause",
-  "WifiOff",
-  "Wifi",
+  "Printer",
 ] as const;
 
 export type PngIconName = (typeof PNG_ICON_NAMES)[number];

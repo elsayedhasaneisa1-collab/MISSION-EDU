@@ -1,16 +1,15 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import Link from "next/link";
+import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleHelp, Link2, LogOut, Medal, NotebookPen, RefreshCw, Shield, TrendingUp, User, Video } from "lucide-react";
+import { CircleHelp, LogOut, Medal, NotebookPen, Shield, TrendingUp, User, Video, Link2 } from "lucide-react";
 import { LogoImage } from "@/components/brand/LogoImage";
 import { AdminSocialManager } from "@/components/admin/AdminSocialManager";
 import { AdminUsers } from "@/components/admin/AdminUsers";
 import { AdminPosts } from "@/components/admin/AdminPosts";
 import { AdminSettings } from "@/components/admin/AdminSettings";
 import { Button } from "@/components/ui/Button";
-import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { ConfirmDialog } from "@/components/ui/ActionDialog";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { AdminOverview } from "@/lib/admin-types";
 import { REASON_LABELS } from "@/lib/gamification";
@@ -22,84 +21,35 @@ export type AdminAct = (body: Record<string, unknown>, confirmText?: string) => 
 const TABS: { id: Tab; label: string; Icon: typeof TrendingUp }[] = [
   { id: "overview", label: "نظرة عامة", Icon: TrendingUp },
   { id: "users", label: "المستخدمين", Icon: User },
-  { id: "posts", label: "المحتوى والردود", Icon: Video },
+  { id: "posts", label: "المحتوى", Icon: Video },
   { id: "settings", label: "النقاط والإعلان", Icon: Medal },
   { id: "socials", label: "السوشيال", Icon: Link2 },
   { id: "logs", label: "السجل", Icon: NotebookPen },
 ];
 
-const ACTION_LABELS: Record<string, string> = {
-  suspendUser: "إيقاف حساب",
-  activateUser: "تفعيل حساب",
-  setRole: "تغيير دور",
-  adjustPoints: "تعديل نقاط",
-  resetStreak: "تصفير استريك",
-  setPassword: "تغيير كلمة مرور",
-  updateUser: "تعديل بيانات حساب",
-  deleteUser: "حذف حساب",
-  hidePost: "إخفاء منشور",
-  restorePost: "إظهار منشور",
-  solvePost: "تعليم كمحلول",
-  reopenPost: "إعادة فتح منشور",
-  updatePost: "تعديل منشور",
-  deletePost: "حذف منشور",
-  deleteReply: "حذف رد",
-  savePoints: "تحديث قيم النقاط",
-  saveAnnouncement: "تحديث شريط الإعلان",
-  upsertSocial: "حفظ رابط سوشيال",
-  toggleSocial: "إظهار/إخفاء سوشيال",
-  deleteSocial: "حذف رابط سوشيال",
-};
-
 export function AdminDashboard({ initial, owner }: { initial: AdminOverview; owner: { name: string; handle: string } }) {
   const toast = useToast();
-  const { confirm } = useConfirm();
   const router = useRouter();
   const [data, setData] = useState<AdminOverview>(initial);
   const [tab, setTab] = useState<Tab>("overview");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(
-    async (query: string) => {
-      setRefreshing(true);
-      try {
-        const res = await fetch(`/api/admin?q=${encodeURIComponent(query)}`, { cache: "no-store" });
-        if (res.status === 403 || res.status === 401) {
-          router.refresh();
-          return;
-        }
-        if (res.ok) {
-          setData((await res.json()) as AdminOverview);
-        } else {
-          const json = (await res.json().catch(() => ({}))) as { error?: string };
-          toast.notify({ type: "error", message: json.error ?? "مقدرناش نحدّث البيانات" });
-        }
-      } catch {
-        toast.notify({ type: "error", message: "مقدرناش نحدّث البيانات" });
-      } finally {
-        setRefreshing(false);
-      }
-    },
-    [router, toast],
-  );
+  const load = useCallback(async (query: string) => {
+    try {
+      const res = await fetch(`/api/admin?q=${encodeURIComponent(query)}`, { cache: "no-store" });
+      if (res.ok) setData((await res.json()) as AdminOverview);
+    } catch {
+      toast.notify({ type: "error", message: "مقدرناش نحدّث البيانات" });
+    }
+  }, [toast]);
 
-  const act: AdminAct = useCallback(
-    async (body, confirmText) => {
-      if (confirmText) {
-        const actionName = String(body.action ?? "");
-        const isDanger = actionName.startsWith("delete") || actionName === "suspendUser";
-        const approved = await confirm({
-          title: isDanger ? "تأكيد إجراء حساس" : "تأكيد الإجراء",
-          description: confirmText,
-          confirmLabel: isDanger ? "نعم، نفّذ الآن" : "تأكيد",
-          cancelLabel: "تراجع",
-          tone: isDanger ? "danger" : "warning",
-          icon: isDanger ? "delete" : "shield",
-        });
-        if (!approved) return false;
-      }
+  const [confirmation, setConfirmation] = useState<{ body: Record<string, unknown>; message: string } | null>(null);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const confirmationResolver = useRef<((result: boolean) => void) | null>(null);
+
+  const execute = useCallback(
+    async (body: Record<string, unknown>) => {
       setBusy(`${String(body.action)}:${String(body.id ?? "")}`);
       try {
         const res = await fetch("/api/admin", {
@@ -107,17 +57,12 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         });
-        const json = (await res.json().catch(() => ({}))) as { error?: string; relogin?: boolean };
+        const json = (await res.json()) as { error?: string };
         if (!res.ok) {
           toast.notify({ type: "error", message: json.error ?? "مقدرناش ننفذ الإجراء" });
           return false;
         }
-        if (json.relogin) {
-          toast.notify({ type: "success", title: "تم تغيير كلمة المرور", message: "سجّل دخولك تاني بكلمة المرور الجديدة." });
-          router.refresh();
-          return true;
-        }
-        toast.notify({ type: "success", message: "تم تنفيذ الإجراء وتسجيله في السجل" });
+        toast.notify({ type: "success", message: "تم التنفيذ" });
         await load(q);
         return true;
       } catch {
@@ -127,27 +72,54 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
         setBusy(null);
       }
     },
-    [confirm, load, q, router, toast],
+    [load, q, toast],
   );
 
-  const logout = async () => {
-    const approved = await confirm({
-      title: "خروج من لوحة المالك؟",
-      description: "هيتم إغلاق جلسة المالك على الجهاز ده بأمان.",
-      confirmLabel: "خروج آمن",
-      cancelLabel: "خليك في اللوحة",
-      tone: "danger",
-      icon: "logout",
-    });
-    if (!approved) return;
+  const act: AdminAct = useCallback(
+    (body, confirmText) => {
+      if (!confirmText) return execute(body);
+      return new Promise<boolean>((resolve) => {
+        confirmationResolver.current = resolve;
+        setConfirmation({ body, message: confirmText });
+      });
+    },
+    [execute],
+  );
 
-    await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "logout" }),
+  const resolveConfirmation = (accepted: boolean) => {
+    const resolver = confirmationResolver.current;
+    const pending = confirmation;
+    if (!accepted || !pending) {
+      confirmationResolver.current = null;
+      setConfirmation(null);
+      resolver?.(false);
+      return;
+    }
+    void execute(pending.body).then((result) => {
+      confirmationResolver.current = null;
+      setConfirmation(null);
+      resolver?.(result);
     });
-    toast.notify({ type: "info", message: "تم تسجيل خروج المالك بأمان" });
-    router.refresh();
+  };
+
+  const [logoutBusy, setLogoutBusy] = useState(false);
+
+  const logout = async () => {
+    setLogoutBusy(true);
+    try {
+      const response = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "logout" }),
+      });
+      if (!response.ok) throw new Error("logout failed");
+      setLogoutOpen(false);
+      router.refresh();
+    } catch {
+      toast.notify({ type: "error", message: "مقدرناش نسجّل الخروج، جرّب تاني" });
+    } finally {
+      setLogoutBusy(false);
+    }
   };
 
   const stats = [
@@ -159,7 +131,7 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
   ];
 
   return (
-    <main className="relative min-h-screen overflow-x-clip bg-cream pb-12">
+    <main className="relative min-h-screen overflow-hidden bg-cream pb-12">
       <div className="dot-pattern pointer-events-none absolute inset-0 text-ink opacity-[0.05]" aria-hidden="true" />
       <div className="relative mx-auto max-w-[1240px] px-3 py-5 sm:px-6 sm:py-8">
         <header className="flex flex-col gap-4 rounded-hero border-[3px] border-ink bg-ink p-5 text-cream shadow-pop-lime sm:flex-row sm:items-center sm:justify-between sm:p-6">
@@ -174,31 +146,12 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="lime"
-              size="sm"
-              disabled={refreshing}
-              onClick={() => load(q)}
-              icon={<RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />}
-              iconPosition="start"
-            >
-              {refreshing ? "تحديث…" : "تحديث"}
-            </Button>
-            <Link
-              href="/board"
-              className="press-pop inline-flex min-h-[38px] items-center rounded-full border-[3px] border-ink bg-cobalt px-3.5 text-[13px] font-extrabold text-cream shadow-pop-sm"
-            >
-              لوحة الطلاب
-            </Link>
-            <Button type="button" variant="paper" size="sm" onClick={logout} icon={<LogOut className="h-4 w-4" />}>
-              خروج آمن
-            </Button>
-          </div>
+          <Button type="button" variant="paper" size="sm" onClick={() => setLogoutOpen(true)} icon={<LogOut className="h-4 w-4" />} className="self-start sm:self-auto">
+            خروج آمن
+          </Button>
         </header>
 
-        <nav className="no-scrollbar mt-5 -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="أقسام لوحة المالك">
+        <nav className="mt-5 -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="أقسام لوحة المالك">
           {TABS.map(({ id, label, Icon }) => (
             <button
               key={id}
@@ -206,7 +159,7 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
               onClick={() => setTab(id)}
               aria-current={tab === id ? "page" : undefined}
               className={cn(
-                "press-pop inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border-2 border-ink px-4 text-[13px] font-extrabold shadow-pop-sm",
+                "inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border-2 border-ink px-4 text-[13px] font-extrabold shadow-pop-sm",
                 tab === id ? "bg-lime text-ink" : "bg-paper text-ink hover:bg-butter",
               )}
             >
@@ -233,8 +186,7 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
                   <ul className="mt-3 space-y-2">
                     {data.logs.slice(0, 6).map((log) => (
                       <li key={log.id} className="text-[12.5px] font-bold text-ink/80">
-                        <span className="text-ink">@{log.actorHandle ?? "؟"}</span> · {ACTION_LABELS[log.action] ?? log.action} ·{" "}
-                        <span suppressHydrationWarning>{timeAgoAr(log.createdAt)}</span>
+                        <span className="text-ink">@{log.actorHandle ?? "؟"}</span> · {log.action} · {timeAgoAr(log.createdAt)}
                       </li>
                     ))}
                     {data.logs.length === 0 ? <li className="text-[12.5px] font-bold text-ink/60">لسه مفيش تحركات.</li> : null}
@@ -246,7 +198,7 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
                     صلاحيات المالك
                   </h2>
                   <p className="mt-2 text-[12.5px] font-bold leading-relaxed text-ink/80">
-                    إنت تقدر تعدّل أي حساب (بيانات، نقاط، أفاتار، كلمة مرور، دور)، وتتحكم في كل المنشورات والردود، وتغيّر النقاط وتنشر إعلان وروابط السوشيال. كل إجراء بيتسجل في السجل.
+                    إنت تقدر تعدّل أي حساب (بيانات، نقاط، أفاتار، كلمة مرور، دور)، وتتحكم في كل المحتوى، وتغيّر النقاط وتنشر إعلان. كل إجراء بيتسجل في السجل.
                   </p>
                   <p className="mt-3 text-[11.5px] font-bold text-ink/65">
                     {Object.keys(REASON_LABELS).length.toLocaleString("en-US")} نوع حركة نقاط مسجّلة في النظام.
@@ -266,7 +218,7 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
 
           {tab === "socials" ? (
             <section aria-label="السوشيال">
-              <AdminSocialManager initial={data.socials} onChanged={() => load(q)} />
+              <AdminSocialManager initial={data.socials} />
             </section>
           ) : null}
 
@@ -280,15 +232,13 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
                 {data.logs.map((log) => (
                   <li key={log.id} className="py-2.5">
                     <p className="text-[13px] font-extrabold text-ink">
-                      @{log.actorHandle ?? "؟"} · {ACTION_LABELS[log.action] ?? log.action}
+                      @{log.actorHandle ?? "؟"} · {log.action}
                     </p>
                     <p className="text-[11.5px] font-bold text-ink/65" dir="ltr">
                       {log.targetType} · {log.targetId}
                     </p>
                     {log.details ? <p className="mt-0.5 break-words text-[12px] font-semibold text-ink/75">{log.details}</p> : null}
-                    <p className="text-[11px] font-bold text-ink/55" suppressHydrationWarning>
-                      {timeAgoAr(log.createdAt)}
-                    </p>
+                    <p className="text-[11px] font-bold text-ink/55">{timeAgoAr(log.createdAt)}</p>
                   </li>
                 ))}
                 {data.logs.length === 0 ? <li className="py-3 text-[13px] font-bold text-ink/65">لسه مفيش تحركات.</li> : null}
@@ -302,6 +252,27 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
           كل الإجراءات بتتحقق من دور المالك على الخادم وبتتسجل.
         </p>
       </div>
+
+      <ConfirmDialog
+        open={confirmation !== null}
+        title="تأكيد الإجراء"
+        message={confirmation?.message ?? ""}
+        confirmLabel="نعم، نفّذ"
+        tone="vermilion"
+        busy={busy !== null}
+        onCancel={() => resolveConfirmation(false)}
+        onConfirm={() => resolveConfirmation(true)}
+      />
+      <ConfirmDialog
+        open={logoutOpen}
+        title="تسجيل خروج المالك"
+        message="هتقفل جلسة الإدارة على الجهاز ده. متأكد إنك عايز تخرج؟"
+        confirmLabel="خروج آمن"
+        tone="ink"
+        busy={logoutBusy}
+        onCancel={() => setLogoutOpen(false)}
+        onConfirm={logout}
+      />
     </main>
   );
 }

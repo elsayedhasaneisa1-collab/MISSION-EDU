@@ -1,6 +1,5 @@
 import { pageMeta } from "@/lib/seo";
 import { BoardClient } from "@/components/board/BoardClient";
-import { AnnouncementBanner } from "@/components/gamification/AnnouncementBanner";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import {
@@ -39,7 +38,7 @@ export default async function BoardPage({
   const q = params.q?.trim() ?? "";
 
   const me = await getCurrentStudent();
-  const grade = params.grade?.trim() || "الكل";
+  const grade = params.grade?.trim() || me?.grade || "الكل";
   const [items, stats, subjects, top] = await Promise.all([
     getFeed({ kind, subject, grade, q, viewerId: me?.id ?? null, limit: 30 }),
     getBoardStats(),
@@ -50,7 +49,6 @@ export default async function BoardPage({
   return (
     <>
       <SiteHeader />
-      <AnnouncementBanner />
       <main id="main">
         <BoardClient
           initialItems={items}

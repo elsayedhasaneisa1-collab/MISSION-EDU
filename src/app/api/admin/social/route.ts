@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireOwner } from "@/lib/session";
-import { assertSameOrigin, clientKey, rateLimit, readJsonLimited } from "@/lib/api-security";
+import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
 import { deleteSocialLink, toggleSocialLink, upsertSocialLink } from "@/db/social";
 import { logAdmin } from "@/db/points";
 
@@ -19,23 +19,22 @@ export async function POST(req: Request) {
   let body: { action?: string; id?: string; platform?: string; label?: string; url?: string; isActive?: boolean };
   try {
     body = await readJsonLimited(req);
-  } catch {
+  } catch (error) {
+    const securityError = securityErrorResponse(error);
+    if (securityError) return securityError;
     return NextResponse.json({ error: "بيانات غير صحيحة" }, { status: 400 });
   }
 
   try {
     if (body.action === "toggle" && body.id) {
-      const next = body.isActive ?? true;
-      const ok = await toggleSocialLink(body.id, next);
-      if (!ok) return NextResponse.json({ error: "الرابط غير موجود" }, { status: 404 });
-      await logAdmin(owner.id, "toggleSocial", "social", body.id, next ? "ظاهر" : "مخفي").catch(() => {});
-      return NextResponse.json({ ok: true });
+      const ok = await toggleSocialLink(body.id, body.isActive ?? true);
+      if (ok) await logAdmin(owner.id, "toggleSocial", "social", body.id, String(body.isActive ?? ""));
+      return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "الرابط غير موجود" }, { status: 404 });
     }
     if (body.action === "delete" && body.id) {
       const ok = await deleteSocialLink(body.id);
-      if (!ok) return NextResponse.json({ error: "الرابط غير موجود" }, { status: 404 });
-      await logAdmin(owner.id, "deleteSocial", "social", body.id).catch(() => {});
-      return NextResponse.json({ ok: true });
+      if (ok) await logAdmin(owner.id, "deleteSocial", "social", body.id);
+      return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "الرابط غير موجود" }, { status: 404 });
     }
     if (body.action === "upsert") {
       if (!body.platform || !body.url?.trim()) {
@@ -48,7 +47,7 @@ export async function POST(req: Request) {
         url: body.url,
         isActive: body.isActive,
       });
-      await logAdmin(owner.id, "upsertSocial", "social", link.id, `${link.platform}: ${link.label}`).catch(() => {});
+      await logAdmin(owner.id, "upsertSocial", "social", link.id, link.url);
       return NextResponse.json({ ok: true, link });
     }
     return NextResponse.json({ error: "إجراء غير مدعوم" }, { status: 400 });
