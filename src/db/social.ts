@@ -29,7 +29,7 @@ function normalizeUrl(platform: string, value: string): string {
   return `https://${trimmed}`;
 }
 
-export async function getActiveSocialLinks(): Promise<PublicSocialLink[]> {
+async function getActiveSocialLinksRaw(): Promise<PublicSocialLink[]> {
   const rows = await db
     .select({
       id: socialLinks.id,
@@ -109,4 +109,14 @@ export async function toggleSocialLink(id: string, isActive: boolean) {
 export async function deleteSocialLink(id: string) {
   const rows = await db.delete(socialLinks).where(eq(socialLinks.id, id)).returning({ id: socialLinks.id });
   return rows.length > 0;
+}
+
+/** روابط السوشيال للعرض العام: لو الداتابيز مش متاحة الصفحة تفضل شغالة بدون روابط. */
+export async function getActiveSocialLinks(): Promise<PublicSocialLink[]> {
+  try {
+    return await getActiveSocialLinksRaw();
+  } catch (error) {
+    console.error("[social] failed to load links:", error instanceof Error ? error.message : error);
+    return [];
+  }
 }

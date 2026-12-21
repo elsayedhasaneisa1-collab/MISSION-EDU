@@ -20,7 +20,6 @@ const AUTHOR_COLUMNS = {
   city: students.city,
   governorate: students.governorate,
   gender: students.gender,
-  phone: students.phone,
   tone: students.tone,
   points: students.points,
   badges: students.badges,
@@ -51,7 +50,8 @@ export async function getFeed(filters: FeedFilters = {}): Promise<FeedPost[]> {
   if (subject && subject !== "الكل") conditions.push(eq(posts.subject, subject));
   if (grade && grade !== "الكل") conditions.push(eq(posts.grade, grade));
   if (q && q.trim().length > 1) {
-    const like = `%${q.trim()}%`;
+    const escaped = q.trim().replace(/[\\%_]/g, "\\$&");
+    const like = `%${escaped}%`;
     const searchCondition = or(ilike(posts.title, like), ilike(posts.body, like), ilike(posts.subject, like));
     if (searchCondition) conditions.push(searchCondition);
   }

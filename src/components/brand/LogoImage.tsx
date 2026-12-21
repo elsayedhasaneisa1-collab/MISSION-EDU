@@ -26,6 +26,7 @@ export function LogoImage({
       priority={priority}
       className={cn("shrink-0 select-none object-contain", className)}
       draggable={false}
+      unoptimized
     />
   );
 }

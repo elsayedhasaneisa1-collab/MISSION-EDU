@@ -114,7 +114,7 @@ export function PostCard({
           </span>
         ) : null}
 
-        <span className="mr-auto text-[11.5px] font-bold text-ink/62">{timeAgoAr(post.createdAt)}</span>
+        <span suppressHydrationWarning className="mr-auto text-[11.5px] font-bold text-ink/62">{timeAgoAr(post.createdAt)}</span>
       </header>
 
       <h3 className="break-words font-lalezar text-[21px] leading-snug text-ink">{post.title}</h3>

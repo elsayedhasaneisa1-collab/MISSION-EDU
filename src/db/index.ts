@@ -1,32 +1,32 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
-const databaseUrl = process.env.DATABASE_URL;
-
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required");
-}
-
 const globalForDb = globalThis as typeof globalThis & {
   __missionEduPool?: Pool;
 };
 
-/**
- * Pool محدود لحماية موارد PostgreSQL:
- * - عدد اتصالات أقصى قابل للضبط من DB_POOL_MAX.
- * - إغلاق الاتصالات الخاملة بسرعة.
- * - timeout للاستعلام الواحد يمنع استعلامات معلّقة تستهلك الموارد.
- */
-export const pool =
-  globalForDb.__missionEduPool ??
-  new Pool({
-    connectionString: databaseUrl,
-    max: Number(process.env.DB_POOL_MAX ?? 8),
+const databaseUrl = process.env.DATABASE_URL;
+
+if (!databaseUrl && process.env.NODE_ENV === "production") {
+  console.warn("[db] DATABASE_URL is not set. Database queries will fail until it is configured.");
+}
+
+function createPool(): Pool {
+  const pool = new Pool({
+    // placeholder keeps `next build` working without env; no connection is opened until a query runs.
+    connectionString: databaseUrl || "postgresql://invalid:invalid@127.0.0.1:1/unconfigured",
+    max: Number(process.env.DB_POOL_MAX ?? 8) || 8,
     idleTimeoutMillis: 20_000,
     connectionTimeoutMillis: 5_000,
-    statement_timeout: 8_000,
-    application_name: "mission-edu",
   });
+  // بدون listener، خطأ اتصال خامل كان بيوقّع الـ process كلها.
+  pool.on("error", (error) => {
+    console.error("[db] idle client error:", error.message);
+  });
+  return pool;
+}
+
+export const pool = globalForDb.__missionEduPool ?? createPool();
 
 if (process.env.NODE_ENV !== "production") {
   globalForDb.__missionEduPool = pool;

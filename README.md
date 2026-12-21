@@ -1,40 +1,68 @@
 # MISSION EDU
 
-منصة تعليمية لطلاب الثانوية العامة: مسارات مذاكرة قصيرة، شروحات يوتيوب، وطلبات مساعدة من الطلاب لبعضهم.
+منصة تعليمية لطلاب الثانوية العامة في مصر: مسارات مذاكرة، شروحات يوتيوب محمية داخل المنصة، وطلبات مساعدة بين الطلاب.
 
 ## المتطلبات
 
-- Node.js 20+
-- PostgreSQL
-- متغيرات البيئة الموجودة في `.env.example`
+- Node.js 22 (الملف `.nvmrc` يحدد الإصدار). الحد الأدنى لـ Next.js 16 هو Node 20.9.
+- PostgreSQL 14 أو أحدث.
+
+## متغيرات البيئة
+
+| المتغير | مطلوب | الوصف |
+| --- | --- | --- |
+| `DATABASE_URL` | نعم | رابط PostgreSQL. لو الاستضافة بتطلب SSL أضف `?sslmode=require` للرابط. |
+| `NEXT_PUBLIC_SITE_URL` | نعم في الإنتاج | الدومين الحقيقي (مثلاً `https://mission.example`) لروابط Open Graph وسايت ماب وmanifest. |
+| `COOKIE_SECURE` | نعم في الإنتاج | `true` لو الموقع على HTTPS. لازم تكون `true` في الإنتاج. |
+| `DB_POOL_MAX` | لا | أقصى عدد اتصالات بالداتابيز (افتراضي 8). |
+| `OWNER_EMAIL` / `OWNER_PASSWORD` | لا | لإنشاء المالك تلقائياً لو مش موجود. الأفضل إنشاؤه من `database/reset.sql`. |
+
+ملف `.env` **لا يُرفع** على GitHub. أضف المتغيرات من لوحة الاستضافة (Secrets/Environment Variables).
 
 ## التشغيل المحلي
 
 ```bash
-npm install
-cp .env.example .env
-# عدّل DATABASE_URL ومتغيرات حساب المالك في .env محلياً
-npx drizzle-kit push --force
+npm ci
+cp .env.example .env   # وعدّل القيم
+npx drizzle-kit push --force   # ينشئ الجداول من schema
 npm run dev
 ```
 
-## حساب المالك
-
-- حساب المالك يُنشأ في جدول `students` من الخادم عند أول طلب، باستخدام `OWNER_USERNAME` و`OWNER_PASSWORD`.
-- كلمة المرور تُخزّن كـ scrypt hash فقط، ولا تُرسل للمتصفح.
-- لا يوجد رابط إلى لوحة المالك في واجهة الطلاب. كل من الصفحة وAPI الإدارة يتحققان من role المالك على الخادم.
-- ضع بيانات المالك في Secret Manager الخاص بالاستضافة. لا ترفع `.env` إلى GitHub.
-- لتفعيل Secure Cookie خلف HTTPS، اضبط `COOKIE_SECURE=true`.
-
-## حساب الطالب
-
-يحتوي التسجيل على الاسم، رقم موبايل مصري، المحافظة، النوع، الصف، اليوزر وكلمة المرور. الرقم واليوزر فريدان؛ كلمة المرور لا تقل عن 8 أحرف، والتحقق والتشفير يتمان على الخادم.
-
-## الاختبارات والبناء
+## البناء والتشغيل في الإنتاج
 
 ```bash
-npm run lint
+npm ci
+npm run build
+npm start            # يستمع على PORT (افتراضي 3000)
+```
+
+- `npm run build` **لا يحتاج** اتصال بالداتابيز، فممكن يتعمل على أي بيئة بناء.
+- Health check: `GET /api/health` ويرجع `{"ok":true}` لو الداتابيز شغالة.
+
+## إنشاء قاعدة بيانات نظيفة
+
+```bash
+psql "$DATABASE_URL" -f database/reset.sql    # يمسح كل شيء وينشئ البنية + حساب المالك
+```
+
+تحذير: `reset.sql` يمسح كل البيانات. لتنظيف البيانات فقط مع الاحتفاظ بالمالك استخدم `database/purge-demo-data.sql`.
+
+## حساب المالك
+
+- يُنشأ من `database/reset.sql` (كلمة المرور مخزنة كـ scrypt hash فقط).
+- لوحة المالك على `/admin` محمية على الخادم، ولا يوجد لها رابط في الواجهة العامة.
+
+## ملاحظات النشر
+
+- **Rate limiting** في الذاكرة لكل نسخة سيرفر. لو الاستضافة بتشغّل أكتر من نسخة (serverless/scale-out) الحد يبقى لكل نسخة على حدة. ولو الاستضافة خلف proxy لازم تمرر `x-forwarded-for`.
+- **PgBouncer / pooler:** الاتصال بسيط (بدون startup parameters مخصصة) فيشتغل مع الـ transaction pooling.
+- CSP و HSTS و X-Frame-Options مضبوطة في `next.config.ts`.
+
+## الاختبارات والتحقق
+
+```bash
 npx next typegen
-npm exec tsc -- --noEmit --pretty false
+npx tsc --noEmit
+npm run lint
 npm run build
 ```

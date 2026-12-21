@@ -17,8 +17,13 @@ import { ensureSeed, getBoardStats } from "@/db/queries";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  await ensureSeed();
-  const stats = await getBoardStats();
+  let stats = { students: 0, lessons: 0, requests: 0, solved: 0, replies: 0, reactions: 0 };
+  try {
+    await ensureSeed();
+    stats = await getBoardStats();
+  } catch (error) {
+    console.error("[home] stats unavailable:", error instanceof Error ? error.message : error);
+  }
 
   return (
     <>
