@@ -1,0 +1,101 @@
+import { NextResponse } from "next/server";
+import { clearSession, setSession } from "@/lib/session";
+import { createStudent, getStudentByHandle, getStudentByPhone, toPublicStudent } from "@/db/queries";
+import { ensureOwnerAccount } from "@/db/owner";
+import { hashPassword, verifyPassword } from "@/lib/password";
+import { ACCOUNT_TYPES, GOVERNORATES, REGISTRATION_GRADES, isValidEgyptianPhone, normalizePhone, normalizeUsername } from "@/lib/registration";
+
+export const dynamic = "force-dynamic";
+
+type Body = {
+  action?: string;
+  name?: string;
+  handle?: string;
+  phone?: string;
+  governorate?: string;
+  accountType?: string;
+  grade?: string;
+  password?: string;
+  confirmPassword?: string;
+};
+
+function jsonError(error: string, status = 400) {
+  return NextResponse.json({ error }, { status });
+}
+
+export async function POST(req: Request) {
+  let body: Body;
+  try {
+    body = (await req.json()) as Body;
+  } catch {
+    return jsonError("بيانات مش مفهومة");
+  }
+
+  const action = body.action ?? "register";
+
+  if (action === "logout") {
+    await clearSession();
+    return NextResponse.json({ ok: true });
+  }
+
+  if (action === "adminLogin") {
+    await ensureOwnerAccount();
+    const handle = normalizeUsername(body.handle ?? "");
+    const student = handle ? await getStudentByHandle(handle) : null;
+    if (!student || student.role !== "owner" || !verifyPassword(body.password ?? "", student.passwordHash)) {
+      return jsonError("بيانات دخول المالك غير صحيحة", 401);
+    }
+    if (student.status !== "active") return jsonError("الحساب موقوف", 403);
+    await setSession(student.id);
+    return NextResponse.json({ ok: true, student: toPublicStudent(student) });
+  }
+
+  if (action === "login") {
+    const handle = normalizeUsername(body.handle ?? "");
+    const student = handle ? await getStudentByHandle(handle) : null;
+    if (!student || !verifyPassword(body.password ?? "", student.passwordHash)) {
+      return jsonError("اليوزر أو كلمة المرور غير صحيحة", 401);
+    }
+    if (student.status !== "active") return jsonError("الحساب موقوف، كلم المالك");
+    await setSession(student.id);
+    return NextResponse.json({ ok: true, student: toPublicStudent(student) });
+  }
+
+  // التسجيل العام لا يسمح أبدًا بإنشاء حساب owner.
+  const name = (body.name ?? "").trim();
+  const phone = normalizePhone(body.phone ?? "");
+  const governorate = (body.governorate ?? "").trim();
+  const accountType = (body.accountType ?? "student").trim();
+  const grade = (body.grade ?? "").trim();
+  const handle = normalizeUsername(body.handle ?? "");
+  const password = body.password ?? "";
+
+  if (name.length < 3) return jsonError("اكتب اسمك كامل (٣ حروف على الأقل)");
+  if (!isValidEgyptianPhone(phone)) return jsonError("رقم الموبايل المصري غير صحيح");
+  if (!GOVERNORATES.includes(governorate as (typeof GOVERNORATES)[number])) return jsonError("اختار محافظة من القائمة");
+  if (!ACCOUNT_TYPES.some((item) => item.value === accountType)) return jsonError("اختار نوع الحساب");
+  if (!REGISTRATION_GRADES.includes(grade as (typeof REGISTRATION_GRADES)[number])) return jsonError("اختار الصف الدراسي");
+  if (handle.length < 3) return jsonError("اليوزر لازم ٣ حروف إنجليزية أو أرقام على الأقل");
+  if (password.length < 8) return jsonError("كلمة المرور لازم ٨ حروف على الأقل");
+  if (body.confirmPassword !== undefined && password !== body.confirmPassword) return jsonError("كلمة المرور وتأكيدها مش متطابقين");
+
+  if (await getStudentByHandle(handle)) return jsonError("اليوزر ده مستخدم بالفعل، جرّب يوزر تاني", 409);
+  if (await getStudentByPhone(phone)) return jsonError("رقم الموبايل مسجل في حساب تاني", 409);
+
+  try {
+    const student = await createStudent({
+      name,
+      handle,
+      grade,
+      governorate,
+      city: governorate,
+      phone,
+      accountType,
+      passwordHash: hashPassword(password),
+    });
+    await setSession(student.id);
+    return NextResponse.json({ ok: true, student: toPublicStudent(student) }, { status: 201 });
+  } catch {
+    return jsonError("مقدرناش نعمل الحساب دلوقتي، جرّب تاني", 500);
+  }
+}

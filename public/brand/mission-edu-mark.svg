@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs><clipPath id="r"><rect x="150" y="0" width="120" height="256"/></clipPath></defs>
+  <!-- book: blue lower pages -->
+  <path d="M16 214 Q78 200 124 236 L124 248 Q76 220 10 230 Z" fill="#0B4A9E"/>
+  <path d="M240 214 Q178 200 132 236 L132 248 Q180 220 246 230 Z" fill="#0B4A9E"/>
+  <!-- book: orange upper pages -->
+  <path d="M34 200 Q86 190 124 222 L124 232 Q84 206 28 212 Z" fill="#FF9F1C"/>
+  <path d="M222 200 Q170 190 132 222 L132 232 Q172 206 228 212 Z" fill="#FF9F1C"/>
+  <!-- M -->
+  <path id="m" d="M68 196 V104 H104 L128 142 L152 104 H188 V196 H156 V150 L128 192 L100 150 V196 Z" fill="#0B4A9E"/>
+  <path d="M68 196 V104 H104 L128 142 L152 104 H188 V196 H156 V150 L128 192 L100 150 V196 Z" fill="#FF9F1C" clip-path="url(#r)"/>
+  <!-- cap band -->
+  <path d="M84 70 Q128 50 172 70 V96 Q128 82 84 96 Z" fill="#0B4A9E"/>
+  <!-- cap top -->
+  <path d="M128 18 L232 58 L128 98 L24 58 Z" fill="#1458B8"/>
+  <path d="M128 18 L232 58 L128 98 L24 58 Z" fill="none" stroke="#0B4A9E" stroke-width="4" stroke-linejoin="round"/>
+  <!-- tassel -->
+  <path d="M214 62 V110" stroke="#0B4A9E" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="214" cy="112" r="7" fill="#0B4A9E"/>
+  <path d="M207 116 H221 L224 146 H204 Z" fill="#0B4A9E"/>
+</svg>

@@ -1,0 +1,84 @@
+import type { Metadata } from "next";
+import { BoardClient } from "@/components/board/BoardClient";
+import { SiteHeader } from "@/components/site/SiteHeader";
+import { SiteFooter } from "@/components/site/SiteFooter";
+import {
+  ensureSeed,
+  getBoardStats,
+  getFeed,
+  getSubjectsInUse,
+  getTopStudents,
+} from "@/db/queries";
+import { getCurrentStudent } from "@/lib/session";
+import type { PostKind } from "@/db/schema";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "لوحة الطلاب",
+  description:
+    "شروحات يوتيوب وطلبات مساعدة من طلاب الثانوية العامة لبعضهم — دوّر، فلتر، اتفاعل، وانشر شرحك.",
+};
+
+type SearchParams = {
+  kind?: string;
+  subject?: string;
+  grade?: string;
+  q?: string;
+  mode?: string;
+};
+
+export default async function BoardPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  const params = await searchParams;
+  await ensureSeed();
+
+  const kind: PostKind | "all" =
+    params.kind === "lesson" || params.kind === "request" ? params.kind : "all";
+  const subject = params.subject && params.subject.trim() ? params.subject.trim() : "الكل";
+  const q = params.q?.trim() ?? "";
+
+  const me = await getCurrentStudent();
+  const grade = params.grade?.trim() || me?.grade || "الكل";
+  const [items, stats, subjects, top] = await Promise.all([
+    getFeed({ kind, subject, grade, q, viewerId: me?.id ?? null, limit: 30 }),
+    getBoardStats(),
+    getSubjectsInUse(),
+    getTopStudents(5),
+  ]);
+
+  return (
+    <>
+      <SiteHeader />
+      <main id="main">
+        <BoardClient
+          initialItems={items}
+          initialStats={stats}
+          initialSubjects={subjects}
+          initialTop={top}
+          me={
+            me
+              ? {
+                  id: me.id,
+                  name: me.name,
+                  handle: me.handle,
+                  grade: me.grade,
+                  city: me.city,
+                  tone: me.tone,
+                  points: me.points,
+                  badges: me.badges,
+                }
+              : null
+          }
+          initialFilters={{ kind, subject, grade, q }}
+          autoJoin={params.mode === "join"}
+          autoPublish={params.mode === "publish"}
+        />
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

@@ -1,0 +1,130 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  varchar,
+} from "drizzle-orm/pg-core";
+
+/**
+ * نموذج بيانات منصة MISSION EDU
+ * -------------------------------------------------
+ * students  : حساب كل طالب
+ * posts     : المنشور (kind = lesson "شرح فيديو" | request "طلب مساعدة")
+ * replies   : ردود/إجابات الطلاب على المنشور (ممكن تحمل رابط فيديو كمان)
+ * reactions : إعجاب (like) أو حفظ (save) من طالب على منشور
+ */
+
+export const students = pgTable(
+  "students",
+  {
+    id: varchar("id", { length: 32 }).primaryKey(),
+    name: text("name").notNull(),
+    handle: varchar("handle", { length: 32 }).notNull(),
+    grade: text("grade").notNull(),
+    city: text("city"),
+    phone: text("phone"),
+    governorate: text("governorate"),
+    accountType: varchar("account_type", { length: 16 }).notNull().default("student"),
+    passwordHash: text("password_hash"),
+    role: varchar("role", { length: 16 }).notNull().default("student"),
+    status: varchar("status", { length: 16 }).notNull().default("active"),
+    bio: text("bio"),
+    tone: varchar("tone", { length: 16 }).notNull().default("cobalt"),
+    points: integer("points").notNull().default(0),
+    badges: text("badges").array().notNull().default(sql`ARRAY[]::text[]`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("students_handle_idx").on(t.handle),
+    uniqueIndex("students_phone_idx").on(t.phone),
+    index("students_points_idx").on(t.points),
+  ],
+);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    tokenHash: varchar("token_hash", { length: 64 }).primaryKey(),
+    studentId: varchar("student_id", { length: 32 })
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sessions_student_idx").on(t.studentId), index("sessions_expiry_idx").on(t.expiresAt)],
+);
+
+export const posts = pgTable(
+  "posts",
+  {
+    id: varchar("id", { length: 32 }).primaryKey(),
+    kind: varchar("kind", { length: 12 }).notNull(),
+    studentId: varchar("student_id", { length: 32 })
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull().default(""),
+    grade: text("grade"),
+    youtubeUrl: text("youtube_url"),
+    videoId: varchar("video_id", { length: 16 }),
+    tags: text("tags").array().notNull().default(sql`ARRAY[]::text[]`),
+    status: varchar("status", { length: 12 }).notNull().default("open"),
+    moderationStatus: varchar("moderation_status", { length: 16 }).notNull().default("visible"),
+    views: integer("views").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("posts_kind_idx").on(t.kind),
+    index("posts_subject_idx").on(t.subject),
+    index("posts_created_idx").on(t.createdAt),
+    index("posts_student_idx").on(t.studentId),
+  ],
+);
+
+export const replies = pgTable(
+  "replies",
+  {
+    id: varchar("id", { length: 32 }).primaryKey(),
+    postId: varchar("post_id", { length: 32 })
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    studentId: varchar("student_id", { length: 32 })
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    youtubeUrl: text("youtube_url"),
+    videoId: varchar("video_id", { length: 16 }),
+    isAccepted: boolean("is_accepted").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("replies_post_idx").on(t.postId), index("replies_student_idx").on(t.studentId)],
+);
+
+export const reactions = pgTable(
+  "reactions",
+  {
+    id: varchar("id", { length: 32 }).primaryKey(),
+    postId: varchar("post_id", { length: 32 })
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    studentId: varchar("student_id", { length: 32 })
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 8 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("reactions_unique_idx").on(t.postId, t.studentId, t.kind)],
+);
+
+export type Student = typeof students.$inferSelect;
+export type Post = typeof posts.$inferSelect;
+export type Reply = typeof replies.$inferSelect;
+export type Reaction = typeof reactions.$inferSelect;
+export type PostKind = "lesson" | "request";
+export type ReactionKind = "like" | "save";
