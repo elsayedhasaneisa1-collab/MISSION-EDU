@@ -16,8 +16,8 @@ export function cn(...inputs: unknown[]): string {
 }
 
 /** يستخرج معرّف فيديو يوتيوب من أي شكل رابط */
-export function parseYouTubeId(url: unknown): string | null {
-  if (typeof url !== "string" || !url) return null;
+export function parseYouTubeId(url: string): string | null {
+  if (!url) return null;
   const value = url.trim();
   if (/^[a-zA-Z0-9_-]{11}$/.test(value)) return value;
 
@@ -95,14 +95,4 @@ export function newId(prefix = ""): string {
       ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
       : Math.random().toString(36).slice(2, 18);
   return prefix ? `${prefix}_${raw}` : raw;
-}
-
-
-/** يزيل محارف التحكم (بما فيها NUL) ويقصّر النص قبل الحفظ في قاعدة البيانات. */
-export function sanitizeText(value: unknown, max: number): string {
-  if (typeof value !== "string") return "";
-  return value
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
-    .trim()
-    .slice(0, max);
 }

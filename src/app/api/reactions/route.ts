@@ -5,7 +5,6 @@ import { posts, reactions } from "@/db/schema";
 import { setPostStatus, toggleReaction } from "@/db/queries";
 import { getSessionStudentId } from "@/lib/session";
 import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
-import { sanitizeText } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -44,14 +43,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "بيانات مش مفهومة" }, { status: 400 });
   }
 
-  const postId = sanitizeText(payload.postId, 32);
-  if (!postId) {
+  if (!payload.postId) {
     return NextResponse.json({ error: "مفيش منشور محدد" }, { status: 400 });
   }
 
   if (payload.action === "status") {
     const next = payload.status === "solved" ? "solved" : "open";
-    const updated = await setPostStatus(postId, studentId, next);
+    const updated = await setPostStatus(payload.postId, studentId, next);
     if (!updated) {
       return NextResponse.json({ error: "ده مش منشورك" }, { status: 403 });
     }
@@ -61,7 +59,7 @@ export async function POST(req: Request) {
   const postRows = await db
     .select({ id: posts.id, moderationStatus: posts.moderationStatus })
     .from(posts)
-    .where(eq(posts.id, postId))
+    .where(eq(posts.id, payload.postId))
     .limit(1);
   if (!postRows[0] || postRows[0].moderationStatus !== "visible") {
     return NextResponse.json({ error: "المنشور غير متاح" }, { status: 404 });
@@ -70,14 +68,14 @@ export async function POST(req: Request) {
   const kind = payload.kind === "save" ? "save" : "like";
   let result: { active: boolean };
   try {
-    result = await toggleReaction({ postId, studentId, kind });
+    result = await toggleReaction({ postId: payload.postId, studentId, kind });
   } catch (error) {
     if (error instanceof Error && error.message === "POST_NOT_FOUND") {
       return NextResponse.json({ error: "المنشور غير متاح" }, { status: 404 });
     }
     throw error;
   }
-  const counts = await countsFor(postId);
+  const counts = await countsFor(payload.postId);
 
   return NextResponse.json({
     ok: true,

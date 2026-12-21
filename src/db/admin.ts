@@ -2,13 +2,12 @@ import { and, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { adminLogs, posts, replies, sessions, students } from "@/db/schema";
 import { getAllSocialLinks } from "@/db/social";
-import { sanitizeText } from "@/lib/utils";
-import { getAnnouncement, getPointsConfig, invalidateLeaderboard } from "@/db/points";
+import { getAnnouncement, getPointsConfig } from "@/db/points";
 import type { AdminLog, AdminOverview, AdminPost, AdminReply, AdminUser } from "@/lib/admin-types";
 
 /** لوحة المالك: كل البيانات والإحصاءات بحد أقصى ثابت عشان ما نحمّلش الداتابيز. */
 export async function getAdminOverview(q?: string): Promise<AdminOverview> {
-  const term = sanitizeText(q, 60);
+  const term = (q ?? "").trim().slice(0, 60);
   const pattern = term ? `%${term.replace(/[\\%_]/g, "\\$&")}%` : null;
   const userWhere = pattern
     ? or(ilike(students.name, pattern), ilike(students.handle, pattern), ilike(students.phone, pattern))
@@ -143,7 +142,6 @@ export async function setUserStatus(id: string, status: "active" | "suspended"):
   if (rows.length > 0 && status === "suspended") {
     await db.delete(sessions).where(eq(sessions.studentId, id));
   }
-  if (rows.length > 0) await invalidateLeaderboard();
   return rows.length > 0;
 }
 
@@ -153,7 +151,6 @@ export async function setUserRole(id: string, role: "student" | "moderator"): Pr
     .set({ role })
     .where(and(eq(students.id, id), ne(students.role, "owner")))
     .returning({ id: students.id });
-  if (rows.length > 0) await invalidateLeaderboard();
   return rows.length > 0;
 }
 
@@ -161,15 +158,7 @@ export async function updateUser(
   id: string,
   data: { name?: string; grade?: string; governorate?: string; city?: string; gender?: string; avatarKey?: string },
 ): Promise<boolean> {
-  const safe = {
-    ...data,
-    ...(data.name !== undefined ? { name: sanitizeText(data.name, 60) } : {}),
-    ...(data.grade !== undefined ? { grade: sanitizeText(data.grade, 40) } : {}),
-    ...(data.governorate !== undefined ? { governorate: sanitizeText(data.governorate, 40) } : {}),
-    ...(data.city !== undefined ? { city: sanitizeText(data.city, 40) } : {}),
-  };
-  const rows = await db.update(students).set(safe).where(eq(students.id, id)).returning({ id: students.id });
-  if (rows.length > 0) await invalidateLeaderboard();
+  const rows = await db.update(students).set(data).where(eq(students.id, id)).returning({ id: students.id });
   return rows.length > 0;
 }
 
@@ -195,7 +184,6 @@ export async function deleteUser(id: string): Promise<boolean> {
     .delete(students)
     .where(and(eq(students.id, id), ne(students.role, "owner")))
     .returning({ id: students.id });
-  if (rows.length > 0) await invalidateLeaderboard();
   return rows.length > 0;
 }
 
@@ -212,11 +200,7 @@ export async function setPostStatus(id: string, status: "open" | "solved"): Prom
 }
 
 export async function updatePost(id: string, title: string, body: string): Promise<boolean> {
-  const rows = await db
-    .update(posts)
-    .set({ title: sanitizeText(title, 140), body: sanitizeText(body, 2000) })
-    .where(eq(posts.id, id))
-    .returning({ id: posts.id });
+  const rows = await db.update(posts).set({ title, body }).where(eq(posts.id, id)).returning({ id: posts.id });
   return rows.length > 0;
 }
 

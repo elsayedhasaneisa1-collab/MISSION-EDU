@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * SocialIcon — أيقونات PNG حقيقية لشعارات السوشيال، بملفات محلية شفافة.
- * whatsapp/facebook/instagram/tiktok/youtube/telegram/googlemaps مصدرها Simple Icons (CC0).
+ * whatsapp/facebook/instagram/tiktok/youtube/googlemaps مصدرها Simple Icons (CC0).
  * phone/globe من مجموعة Lucide (ISC). لون كل أيقونة يرث currentColor من العنصر الأب.
  */
 
@@ -13,7 +13,6 @@ export type SocialId =
   | "instagram"
   | "tiktok"
   | "youtube"
-  | "telegram"
   | "googlemaps"
   | "phone"
   | "email"
@@ -25,7 +24,6 @@ export const socialIds: SocialId[] = [
   "instagram",
   "tiktok",
   "youtube",
-  "telegram",
   "googlemaps",
   "phone",
   "email",
@@ -38,7 +36,6 @@ export const SOCIAL_ICON_SOURCES: Record<SocialId, string> = {
   instagram: "Simple Icons — Instagram (CC0)",
   tiktok: "Simple Icons — TikTok (CC0)",
   youtube: "Simple Icons — YouTube (CC0)",
-  telegram: "Simple Icons — Telegram (CC0)",
   googlemaps: "Simple Icons — Google Maps (CC0)",
   phone: "Lucide — ISC",
   email: "Lucide — ISC",

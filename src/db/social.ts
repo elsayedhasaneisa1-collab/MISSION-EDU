@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { socialLinks } from "@/db/schema";
-import { newId, sanitizeText } from "@/lib/utils";
+import { newId } from "@/lib/utils";
 import type { PublicSocialLink } from "@/lib/board-types";
 
 export const SOCIAL_PLATFORMS = [
@@ -10,14 +10,13 @@ export const SOCIAL_PLATFORMS = [
   { value: "instagram", label: "إنستجرام", placeholder: "https://instagram.com/..." },
   { value: "tiktok", label: "تيك توك", placeholder: "https://tiktok.com/@..." },
   { value: "youtube", label: "يوتيوب", placeholder: "https://youtube.com/@..." },
-  { value: "telegram", label: "تيليجرام", placeholder: "https://t.me/username" },
   { value: "googlemaps", label: "خرائط جوجل", placeholder: "https://maps.google.com/?q=..." },
   { value: "phone", label: "هاتف", placeholder: "tel:+201..." },
   { value: "email", label: "بريد إلكتروني", placeholder: "mailto:name@example.com" },
 ] as const;
 
 function normalizeUrl(platform: string, value: string): string {
-  const trimmed = sanitizeText(value, 500);
+  const trimmed = value.trim().slice(0, 500);
   if (!trimmed) throw new Error("اكتب الرابط الأول");
 
   if (platform === "phone") {
@@ -89,7 +88,7 @@ export async function upsertSocialLink(input: {
     : "globe";
   const url = normalizeUrl(platform, input.url);
   if (!url) throw new Error("رابط غير صحيح");
-  const label = sanitizeText(input.label, 60) || SOCIAL_PLATFORMS.find((item) => item.value === platform)?.label || "رابط";
+  const label = input.label?.trim() || SOCIAL_PLATFORMS.find((item) => item.value === platform)?.label || "رابط";
 
   const existing = input.id
     ? await db.select().from(socialLinks).where(eq(socialLinks.id, input.id)).limit(1)

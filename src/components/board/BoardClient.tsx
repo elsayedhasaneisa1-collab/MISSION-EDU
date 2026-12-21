@@ -24,7 +24,6 @@ import { BrandMark } from "@/components/brand/BrandMark";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ActionDialog, ConfirmDialog } from "@/components/ui/ActionDialog";
 import { PlayerCard } from "@/components/gamification/PlayerCard";
-import { LevelUpCelebration } from "@/components/gamification/LevelUpCelebration";
 import { Leaderboard } from "@/components/gamification/Leaderboard";
 import { siteConfig } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
@@ -513,19 +512,7 @@ export function BoardClient({
                   avatarKey={me.avatarKey ?? null}
                   points={me.points}
                   streakCount={me.streakCount ?? 0}
-                  badges={me.badges}
-                  rank={(() => {
-                    const index = top.findIndex((row) => row.id === me.id);
-                    return index >= 0 ? index + 1 : undefined;
-                  })()}
-                />
-                <LevelUpCelebration
-                  studentId={me.id}
-                  name={me.name}
-                  handle={me.handle}
-                  gender={me.gender ?? null}
-                  avatarKey={me.avatarKey ?? null}
-                  points={me.points}
+                  shareHandle={me.handle}
                 />
                 <div className="flex flex-wrap gap-2">
                   <Link href="/me" className="inline-flex min-h-[40px] items-center rounded-full border-2 border-ink bg-paper px-4 text-[12.5px] font-extrabold text-ink shadow-pop-sm hover:bg-butter">

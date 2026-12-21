@@ -160,8 +160,7 @@ function UserCard({ user, act, busy }: { user: AdminUser; act: AdminAct; busy: s
               avatarKey={form.avatarKey || defaultAvatarKey(form.gender)}
               points={user.points}
               streakCount={user.streakCount}
-              compact
-              showShare={false}
+              celebrate={false}
             />
             <form
               className="grid gap-2.5"

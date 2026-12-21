@@ -12,7 +12,6 @@ const SOCIAL_TONE: Record<string, string> = {
   instagram: "bg-vermilion text-ink",
   tiktok: "bg-cream text-ink",
   youtube: "bg-tangerine text-ink",
-  telegram: "bg-cobalt text-cream",
   googlemaps: "bg-paper text-cobalt",
   phone: "bg-cobalt text-lime",
   email: "bg-lime text-ink",

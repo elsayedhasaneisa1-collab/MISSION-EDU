@@ -1,183 +1,133 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { ShareButtons } from "@/components/gamification/ShareButtons";
-import { ActionDialog } from "@/components/ui/ActionDialog";
-import { Button } from "@/components/ui/Button";
-import { avatarSrc, levelInfo, type LevelInfo } from "@/lib/gamification";
-import { Trophy } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { PartyPopper, Sparkles, X } from "lucide-react";
+import { ShareAchievementButtons } from "@/components/gamification/ShareAchievementButtons";
 
-const CONFETTI = [
-  { left: "8%", color: "bg-lime", delay: 0, rotate: 220 },
-  { left: "20%", color: "bg-cobalt", delay: 0.25, rotate: -160 },
-  { left: "33%", color: "bg-vermilion", delay: 0.5, rotate: 180 },
-  { left: "46%", color: "bg-tangerine", delay: 0.1, rotate: 260 },
-  { left: "58%", color: "bg-lime", delay: 0.65, rotate: -200 },
-  { left: "70%", color: "bg-cobalt", delay: 0.35, rotate: 240 },
-  { left: "82%", color: "bg-vermilion", delay: 0.55, rotate: -240 },
-  { left: "92%", color: "bg-tangerine", delay: 0.15, rotate: 200 },
-];
+const COLORS = ["#C9FF3B", "#FF9F1C", "#FF4D2D", "#2447FF", "#FAF6EE"];
 
-/**
- * احتفال الوصول لمستوى جديد: يظهر مرة واحدة أول ما الطالب يوصل المستوى،
- * بأنيميشن احترافي وأزرار مشاركة واتساب/تيليجرام.
- */
+/** احتفال متحرك احترافي يظهر مرة واحدة عند ارتفاع مستوى الطالب. */
 export function LevelUpCelebration({
-  studentId,
-  name,
+  level,
+  tierTitle,
   handle,
-  gender,
-  avatarKey,
   points,
 }: {
-  studentId: string;
-  name: string;
-  handle: string;
-  gender: string | null | undefined;
-  avatarKey: string | null | undefined;
+  level: number;
+  tierTitle: string;
+  handle?: string;
   points: number;
 }) {
-  const reduce = useReducedMotion();
-  const mounted = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
-  const [celebration, setCelebration] = useState<LevelInfo | null>(null);
+  const previousLevel = useRef(level);
+  const [open, setOpen] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
-    if (!mounted || !studentId) return;
-    const timer = window.setTimeout(() => {
-      const info = levelInfo(points);
-      const key = `mission-edu-level-seen:${studentId}`;
-      let stored: number | null = null;
-      try {
-        const raw = window.localStorage.getItem(key);
-        stored = raw === null ? null : Number(raw);
-      } catch {
-        stored = null;
-      }
+    if (level > previousLevel.current) setOpen(true);
+    previousLevel.current = level;
+  }, [level]);
 
-      // أول زيارة: بنسجّل المستوى الحالي بدون احتفال عشان مفيش مكافأة على مستوى قديم.
-      if (stored === null || !Number.isFinite(stored)) {
-        try {
-          window.localStorage.setItem(key, String(info.level));
-        } catch {}
-        return;
-      }
-      const previous = Math.floor(stored);
-      if (info.level > previous) {
-        setCelebration(info);
-        try {
-          window.localStorage.setItem(key, String(info.level));
-        } catch {}
-      } else if (info.level < previous) {
-        // لو المستوى نزل (تعديل من الإدارة)، نحدّث القيمة عشان الرجوع للمستوى يحتفل تاني.
-        try {
-          window.localStorage.setItem(key, String(info.level));
-        } catch {}
-      }
-    }, 400);
-    return () => window.clearTimeout(timer);
-  }, [mounted, points, studentId]);
-
-  const close = () => setCelebration(null);
-  const avatar = avatarSrc(avatarKey, gender);
+  const pieces = useMemo(
+    () =>
+      Array.from({ length: reduceMotion ? 8 : 22 }, (_, index) => ({
+        id: index,
+        left: (index * 47) % 100,
+        delay: (index % 7) * 0.08,
+        duration: 1.8 + (index % 5) * 0.22,
+        color: COLORS[index % COLORS.length],
+        rotate: (index * 37) % 360,
+        size: 7 + (index % 4) * 3,
+      })),
+    [reduceMotion],
+  );
 
   return (
-    <ActionDialog
-      open={celebration !== null}
-      onClose={close}
-      title="مبروك! وصلت لمستوى جديد"
-      icon={<Trophy className="h-5 w-5" aria-hidden="true" />}
-      size="sm"
-      footer={
-        <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Button type="button" variant="lime" size="md" onClick={close}>
-            تمام، كمّل المذاكرة
-          </Button>
-        </div>
-      }
-    >
-      {celebration ? (
-        <div className="relative -mx-2 overflow-hidden px-2 pb-1 text-center">
-          {/* كونفيتي متحرك */}
-          {!reduce ? (
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-44" aria-hidden="true">
-              {CONFETTI.map((item, index) => (
-                <motion.span
-                  key={index}
-                  className={`absolute top-0 h-3 w-2 rounded-[3px] border border-ink ${item.color}`}
-                  style={{ left: item.left }}
-                  initial={{ y: -24, opacity: 0, rotate: 0 }}
-                  animate={{ y: [0, 150, 170], opacity: [0, 1, 1, 0], rotate: item.rotate }}
-                  transition={{ duration: 2.2, delay: item.delay, repeat: Infinity, repeatDelay: 0.6, ease: "easeOut" }}
-                />
-              ))}
-            </div>
-          ) : null}
-
-          <p className="sr-only" aria-live="assertive">
-            مبروك {name}! وصلت للمستوى {celebration.level} {celebration.tier.title}
-          </p>
-
-          <div className="relative inline-flex flex-col items-center">
-            <div className="relative grid place-items-center">
-              {!reduce ? (
-                <motion.span
-                  className="absolute h-28 w-28 rounded-full border-[3px] border-cobalt"
-                  initial={{ scale: 0.8, opacity: 0.7 }}
-                  animate={{ scale: [0.85, 1.5], opacity: [0.6, 0] }}
-                  transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut" }}
-                  aria-hidden="true"
-                />
-              ) : null}
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          className="fixed inset-0 z-[120] grid place-items-center overflow-y-auto bg-ink/75 p-4 backdrop-blur-[2px]"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="level-up-title"
+        >
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            {pieces.map((piece) => (
               <motion.span
-                className="relative grid h-24 w-24 place-items-center overflow-hidden rounded-full border-[3px] border-ink bg-paper shadow-pop"
-                initial={reduce ? { opacity: 1 } : { scale: 0.4, rotate: -12, opacity: 0 }}
-                animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                transition={{ type: "spring", stiffness: 240, damping: 14, delay: reduce ? 0 : 0.12 }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={avatar} alt="" width={96} height={96} className="h-full w-full object-cover" />
-              </motion.span>
-              <span className="absolute -bottom-2 inline-flex items-center gap-1 rounded-full border-2 border-ink bg-lime px-3 py-1 font-lalezar text-[15px] leading-none text-ink shadow-pop-sm">
-                مستوى {celebration.level.toLocaleString("en-US")}
-              </span>
-            </div>
+                key={piece.id}
+                className="absolute top-[-24px] rounded-[3px] border border-ink/20"
+                style={{
+                  left: `${piece.left}%`,
+                  width: piece.size,
+                  height: piece.size * 0.55,
+                  backgroundColor: piece.color,
+                }}
+                initial={{ y: -30, rotate: piece.rotate, opacity: 0 }}
+                animate={
+                  reduceMotion
+                    ? { opacity: [0, 1, 0.8] }
+                    : { y: ["-5vh", "105vh"], rotate: [piece.rotate, piece.rotate + 420], opacity: [0, 1, 1, 0] }
+                }
+                transition={{ duration: piece.duration, delay: piece.delay, repeat: reduceMotion ? 0 : Infinity, ease: "easeIn" }}
+              />
+            ))}
+          </div>
 
-            <motion.p
-              className="mt-6 font-lalezar text-[clamp(2rem,9vw,2.6rem)] leading-none text-cobalt"
-              initial={reduce ? { opacity: 1 } : { scale: 0.6, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ type: "spring", stiffness: 220, damping: 12, delay: reduce ? 0 : 0.25 }}
+          <motion.section
+            initial={reduceMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.82, y: 34 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+            transition={{ type: "spring", stiffness: 260, damping: 20 }}
+            className="relative w-full max-w-[440px] overflow-hidden rounded-[30px] border-[4px] border-ink bg-cream p-5 text-center shadow-pop-lg sm:p-7"
+          >
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="إغلاق الاحتفال"
+              className="press-pop absolute left-3 top-3 grid h-10 w-10 place-items-center rounded-full border-2 border-ink bg-paper text-ink shadow-pop-sm"
             >
-              {celebration.tier.title}
-            </motion.p>
-            <p className="mt-2 max-w-sm text-[14px] font-bold leading-[1.9] text-ink/80">
-              يا {name}! مستواك بقى {celebration.level.toLocaleString("en-US")} برصيد {points.toLocaleString("en-US")} نقطة،
-              وأفاتارات جديدة بتتفتح لك. شارك إنجازك وخلّي زمايلك يشدّوا حيلهم 😉
-            </p>
-          </div>
+              <X className="h-4 w-4" strokeWidth={2.6} aria-hidden="true" />
+            </button>
 
-          <div className="mt-5 rounded-card border-2 border-ink bg-butter p-3.5">
-            <p className="mb-2.5 text-[12px] font-extrabold text-ink/70">شارك إنجازك على</p>
-            <ShareButtons
-              name={name}
-              level={celebration.level}
-              tier={celebration.tier.title}
-              points={points}
-              tone="celebration"
-              size="md"
-            />
-            <p className="mt-2.5 text-[11px] font-semibold text-ink/55" dir="ltr">
-              @{handle}
+            <motion.span
+              initial={reduceMotion ? false : { rotate: -12, scale: 0.7 }}
+              animate={{ rotate: 0, scale: 1 }}
+              transition={{ type: "spring", stiffness: 260, damping: 12 }}
+              className="mx-auto grid h-20 w-20 place-items-center rounded-[28px] border-[3px] border-ink bg-lime text-ink shadow-pop"
+            >
+              <PartyPopper className="h-10 w-10" strokeWidth={1.9} aria-hidden="true" />
+            </motion.span>
+
+            <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-cobalt px-4 py-1.5 text-[12px] font-black text-cream shadow-pop-sm">
+              <Sparkles className="h-4 w-4 text-lime" aria-hidden="true" />
+              مستوى جديد · Level {level}
             </p>
-          </div>
-        </div>
+
+            <h2 id="level-up-title" className="mt-3 font-lalezar text-[38px] leading-[1.08] text-ink">
+              مبروك! <span className="text-cobalt">{tierTitle}</span>
+            </h2>
+            <p className="mx-auto mt-2 max-w-[320px] text-[14.5px] font-bold leading-[1.85] text-ink/72">
+              وصلت إلى المستوى {level} برصيد {points.toLocaleString("en-US")} نقطة. استمر، كل شرح ومساعدة ورد بيقرّبك للمستوى الجاي.
+            </p>
+
+            {handle ? (
+              <ShareAchievementButtons handle={handle} level={level} tierTitle={tierTitle} className="mt-5" />
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="press-pop mt-3 inline-flex min-h-[46px] w-full items-center justify-center rounded-full border-[3px] border-ink bg-ink px-5 text-[14px] font-black text-lime shadow-pop-sm"
+            >
+              تابع التعلّم
+            </button>
+          </motion.section>
+        </motion.div>
       ) : null}
-    </ActionDialog>
+    </AnimatePresence>
   );
 }
 
