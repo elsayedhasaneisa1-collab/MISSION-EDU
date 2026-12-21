@@ -42,6 +42,10 @@ async function ensureOwnerAccountOnce(): Promise<Student | null> {
     bio: "حساب المالك — يُنشأ من قاعدة البيانات",
     tone: "ink",
     points: 0,
+    streakCount: 0,
+    longestStreak: 0,
+    lastActiveDate: null,
+    avatarKey: "boy-01",
     badges: ["مالك المنصة"],
     createdAt: new Date(),
   };

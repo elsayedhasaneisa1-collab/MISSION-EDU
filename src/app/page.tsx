@@ -8,6 +8,8 @@ import { LearningPathsSection } from "@/components/site/LearningPathsSection";
 import { Faq } from "@/components/site/Faq";
 import { FinalCta } from "@/components/site/FinalCta";
 import { SiteFooter } from "@/components/site/SiteFooter";
+import { LeaderboardSection } from "@/components/site/LeaderboardSection";
+import { AnnouncementBanner } from "@/components/gamification/AnnouncementBanner";
 import { ensureSeed, getBoardStats } from "@/db/queries";
 
 /**
@@ -29,11 +31,13 @@ export default async function HomePage() {
     <>
       <SiteHeader />
       <main id="main">
+        <AnnouncementBanner />
         <Hero stats={stats} />
         <Services />
         <HowItWorks />
         <LatestFromBoard />
         <Features />
+        <LeaderboardSection />
         <LearningPathsSection />
         <Faq />
         <FinalCta />

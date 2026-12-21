@@ -6,7 +6,7 @@ export type FeedAuthor = Pick<
   Student,
   "id" | "name" | "handle" | "grade" | "city" | "tone" | "points" | "badges"
 > &
-  Partial<Pick<Student, "governorate" | "gender" | "phone" | "email">>;
+  Partial<Pick<Student, "governorate" | "gender" | "phone" | "email" | "avatarKey" | "streakCount">>;
 
 export type FeedReply = {
   id: string;
@@ -46,6 +46,10 @@ export type TopStudent = {
   tone: string;
   points: number;
   badges: string[];
+  gender?: string | null;
+  governorate?: string | null;
+  avatarKey?: string | null;
+  streakCount?: number;
 };
 
 export type SubjectCount = { subject: string; total: number };

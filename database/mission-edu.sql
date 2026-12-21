@@ -16,7 +16,7 @@
 BEGIN;
 
 -- ---------- 1) مسح الجداول القديمة ----------
-DROP TABLE IF EXISTS reactions, replies, posts, sessions, social_links, students CASCADE;
+DROP TABLE IF EXISTS reactions, replies, posts, sessions, social_links, point_events, admin_logs, app_settings, students CASCADE;
 
 -- ---------- 2) الجداول ----------
 
@@ -40,10 +40,15 @@ CREATE TABLE students (
   password_hash   text,
   role            varchar(16)  NOT NULL DEFAULT 'student',
   status          varchar(16)  NOT NULL DEFAULT 'active',
+  streak_count    integer      NOT NULL DEFAULT 0,
+  longest_streak  integer      NOT NULL DEFAULT 0,
+  last_active_date date,
+  avatar_key      varchar(24),
   CONSTRAINT students_points_chk       CHECK (points >= 0),
+  CONSTRAINT students_streak_chk       CHECK (streak_count >= 0 AND longest_streak >= 0),
   CONSTRAINT students_account_type_chk CHECK (account_type IN ('student', 'owner')),
   CONSTRAINT students_gender_chk       CHECK (gender IN ('male', 'female', 'unspecified')),
-  CONSTRAINT students_role_chk         CHECK (role IN ('student', 'owner')),
+  CONSTRAINT students_role_chk         CHECK (role IN ('student', 'moderator', 'owner')),
   CONSTRAINT students_status_chk       CHECK (status IN ('active', 'suspended'))
 );
 
@@ -110,6 +115,34 @@ CREATE TABLE reactions (
   CONSTRAINT reactions_kind_chk CHECK (kind IN ('like', 'save'))
 );
 
+-- سجل النقاط
+CREATE TABLE point_events (
+  id          varchar(32)  PRIMARY KEY,
+  student_id  varchar(32)  NOT NULL CONSTRAINT point_events_student_id_students_id_fk REFERENCES students (id) ON DELETE CASCADE,
+  delta       integer      NOT NULL,
+  reason      varchar(32)  NOT NULL,
+  meta        text,
+  created_at  timestamptz  NOT NULL DEFAULT now()
+);
+
+-- سجل تحركات الإدارة
+CREATE TABLE admin_logs (
+  id           varchar(32)  PRIMARY KEY,
+  actor_id     varchar(32)  NOT NULL,
+  action       varchar(48)  NOT NULL,
+  target_type  varchar(24)  NOT NULL,
+  target_id    varchar(64)  NOT NULL,
+  details      text,
+  created_at   timestamptz  NOT NULL DEFAULT now()
+);
+
+-- إعدادات المنصة (نقاط، إعلان...)
+CREATE TABLE app_settings (
+  key         varchar(64)  PRIMARY KEY,
+  value       jsonb        NOT NULL,
+  updated_at  timestamptz  NOT NULL DEFAULT now()
+);
+
 -- ---------- 3) الفهارس ----------
 
 -- فريدة: اليوزر والموبايل والإيميل (الإيميل والموبايل NULL مسموح يتكرر)
@@ -134,6 +167,9 @@ CREATE INDEX replies_post_idx    ON replies (post_id);
 CREATE INDEX replies_student_idx ON replies (student_id);
 
 CREATE UNIQUE INDEX reactions_unique_idx ON reactions (post_id, student_id, kind);
+
+CREATE INDEX point_events_student_idx ON point_events (student_id, created_at);
+CREATE INDEX admin_logs_created_idx   ON admin_logs (created_at);
 
 -- ---------- 4) حساب المالك ----------
 -- البريد: elsayedhasaneisa1@gmail.com — كلمة المرور مش مكتوبة هنا (مخزنة كـ scrypt hash فقط)

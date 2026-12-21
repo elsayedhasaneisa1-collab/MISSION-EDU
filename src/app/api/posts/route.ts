@@ -41,7 +41,7 @@ export async function GET(req: Request) {
     getFeed({ kind, subject, grade, q, viewerId, limit: 30 }),
     getBoardStats(),
     getSubjectsInUse(),
-    getTopStudents(5),
+    getTopStudents(10),
   ]);
 
   return NextResponse.json({ items, stats, subjects, top });

@@ -4,6 +4,8 @@ import { posts, reactions, replies, students } from "@/db/schema";
 import type { Post, PostKind, ReactionKind, Student } from "@/db/schema";
 import { newId, parseYouTubeId, slugifyHandle } from "@/lib/utils";
 import { ensureOwnerAccount } from "@/db/owner";
+import { awardPoints, getLeaderboard, getPointsConfig } from "@/db/points";
+import { defaultAvatarKey } from "@/lib/gamification";
 
 /* ============================================================
    أنواع البيانات المرجّعة للواجهة
@@ -18,6 +20,7 @@ const AUTHOR_COLUMNS = {
   handle: students.handle,
   grade: students.grade,
   city: students.city,
+  avatarKey: students.avatarKey,
   governorate: students.governorate,
   gender: students.gender,
   tone: students.tone,
@@ -160,21 +163,9 @@ export async function getSubjectsInUse(): Promise<{ subject: string; total: numb
   return rows;
 }
 
-export async function getTopStudents(limit = 6) {
-  return db
-    .select({
-      id: students.id,
-      name: students.name,
-      handle: students.handle,
-      grade: students.grade,
-      tone: students.tone,
-      points: students.points,
-      badges: students.badges,
-    })
-    .from(students)
-    .where(and(ne(students.role, "owner"), eq(students.status, "active")))
-    .orderBy(desc(students.points))
-    .limit(limit);
+export async function getTopStudents(limit = 10) {
+  const rows = await getLeaderboard(limit);
+  return rows.map((r) => ({ ...r, tone: "cobalt" }));
 }
 
 export async function getStudentByHandle(handle: string) {
@@ -217,6 +208,9 @@ export function toPublicStudent(student: Student) {
     phone: student.phone,
     accountType: student.accountType,
     gender: student.gender,
+    avatarKey: student.avatarKey,
+    streakCount: student.streakCount,
+    longestStreak: student.longestStreak,
     role: student.role,
     status: student.status,
     tone: student.tone,
@@ -268,11 +262,16 @@ export async function createStudent(input: {
     bio: null,
     tone: input.tone ?? "cobalt",
     points: 0,
+    streakCount: 0,
+    longestStreak: 0,
+    lastActiveDate: null,
+    avatarKey: defaultAvatarKey(input.gender),
     badges: [],
     createdAt: new Date(),
   };
 
   await db.insert(students).values(row);
+  await awardPoints(row.id, (await getPointsConfig()).signup, "signup");
   return row;
 }
 
@@ -305,6 +304,8 @@ export async function createPost(input: {
   };
 
   await db.insert(posts).values(row);
+  const cfg = await getPointsConfig();
+  await awardPoints(input.studentId, input.kind === "lesson" ? cfg.lesson : cfg.request, input.kind);
   return row;
 }
 
@@ -327,10 +328,10 @@ export async function createReply(input: {
   };
 
   await db.insert(replies).values(row);
-  await db
-    .update(students)
-    .set({ points: sql`${students.points} + 5` })
-    .where(eq(students.id, input.studentId));
+  const postRows = await db.select({ owner: posts.studentId }).from(posts).where(eq(posts.id, input.postId)).limit(1);
+  if (postRows[0] && postRows[0].owner !== input.studentId) {
+    await awardPoints(input.studentId, (await getPointsConfig()).reply, "reply", { postId: input.postId });
+  }
   return row;
 }
 
@@ -353,6 +354,13 @@ export async function toggleReaction(input: {
 
   if (existing.length > 0) {
     await db.delete(reactions).where(eq(reactions.id, existing[0].id));
+    if (input.kind === "like") {
+      const owner = await db.select({ owner: posts.studentId }).from(posts).where(eq(posts.id, input.postId)).limit(1);
+      const ownerId = owner[0]?.owner;
+      if (ownerId && ownerId !== input.studentId) {
+        await awardPoints(ownerId, -(await getPointsConfig()).like, "like_removed", { postId: input.postId });
+      }
+    }
     return { active: false };
   }
 
@@ -368,10 +376,7 @@ export async function toggleReaction(input: {
     const postRows = await db.select({ studentId: posts.studentId }).from(posts).where(eq(posts.id, input.postId)).limit(1);
     const ownerId = postRows[0]?.studentId;
     if (ownerId && ownerId !== input.studentId) {
-      await db
-        .update(students)
-        .set({ points: sql`${students.points} + 2` })
-        .where(eq(students.id, ownerId));
+      await awardPoints(ownerId, (await getPointsConfig()).like, "like", { postId: input.postId });
     }
   }
 
@@ -384,19 +389,6 @@ export async function setPostStatus(postId: string, studentId: string, status: "
   if (!post || post.studentId !== studentId) return null;
 
   await db.update(posts).set({ status }).where(eq(posts.id, postId));
-  if (status === "solved") {
-    const accepted = await db
-      .select({ studentId: replies.studentId })
-      .from(replies)
-      .where(and(eq(replies.postId, postId), eq(replies.isAccepted, true)))
-      .limit(1);
-    if (accepted[0]) {
-      await db
-        .update(students)
-        .set({ points: sql`${students.points} + 15` })
-        .where(eq(students.id, accepted[0].studentId));
-    }
-  }
   return { ...post, status };
 }
 
@@ -410,10 +402,9 @@ export async function acceptReply(replyId: string, studentId: string) {
   await db.update(replies).set({ isAccepted: false }).where(eq(replies.postId, reply.postId));
   await db.update(replies).set({ isAccepted: true }).where(eq(replies.id, replyId));
   await db.update(posts).set({ status: "solved" }).where(eq(posts.id, reply.postId));
-  await db
-    .update(students)
-    .set({ points: sql`${students.points} + 20` })
-    .where(eq(students.id, reply.studentId));
+  if (!reply.isAccepted && reply.studentId !== studentId) {
+    await awardPoints(reply.studentId, (await getPointsConfig()).accepted, "accepted", { replyId });
+  }
   return replyId;
 }
 

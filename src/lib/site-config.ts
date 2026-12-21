@@ -74,6 +74,7 @@ export const siteConfig = {
       { label: "المسارات الدراسية", href: "#learning" },
       { label: "طريقة المذاكرة", href: "/learn" },
       { label: "لوحة الطلاب", href: "/board" },
+      { label: "ملفي", href: "/me" },
       { label: "الخدمات", href: "/#services" },
       { label: "المميزات", href: "#features" },
     ] satisfies NavLink[],

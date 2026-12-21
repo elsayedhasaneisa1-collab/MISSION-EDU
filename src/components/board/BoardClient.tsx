@@ -24,6 +24,8 @@ import { AuthForm } from "@/components/auth/AuthForm";
 import { useToast } from "@/components/ui/ToastProvider";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { PlayerCard } from "@/components/gamification/PlayerCard";
+import { Leaderboard } from "@/components/gamification/Leaderboard";
 import { siteConfig } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 import {
@@ -751,68 +753,37 @@ export function BoardClient({
 
           {/* السايدبار */}
           <aside className="min-w-0 flex flex-col gap-5 lg:sticky lg:top-[84px] lg:self-start">
-            {/* بطاقة الحساب */}
             {me ? (
-              <div className="rounded-card border-[3px] border-ink bg-ink p-4 text-cream shadow-pop-lime">
-                <div className="flex items-center gap-3">
-                  <Avatar author={me} size={48} />
-                  <div className="min-w-0">
-                    <p className="truncate font-lalezar text-[19px] leading-tight text-cream">{me.name}</p>
-                    <p className="truncate text-[12px] font-bold text-lime" dir="ltr">
-                      @{me.handle}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-3 grid grid-cols-1 gap-1.5">
-                  <span className="inline-flex min-h-[30px] w-fit items-center gap-1.5 rounded-full border-2 border-cream/20 bg-cream/[0.07] px-2.5 text-[11.5px] font-extrabold text-cream/85">
-                    <GraduationCap className="h-3.5 w-3.5 text-lime" aria-hidden="true" />
-                    {me.grade}
-                  </span>
-                  {me.governorate || me.city ? (
-                    <span className="inline-flex min-h-[30px] w-fit max-w-full items-center gap-1.5 rounded-full border-2 border-cream/20 bg-cream/[0.07] px-2.5 text-[11.5px] font-extrabold text-cream/85">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-lime" aria-hidden="true" />
-                      <span className="truncate">{me.governorate ?? me.city}</span>
-                    </span>
-                  ) : null}
-                  {me.gender && me.gender !== "unspecified" ? (
-                    <span className="inline-flex min-h-[30px] w-fit items-center gap-1.5 rounded-full border-2 border-cream/20 bg-cream/[0.07] px-2.5 text-[11.5px] font-extrabold text-cream/85">
-                      <User className="h-3.5 w-3.5 text-lime" aria-hidden="true" />
-                      {me.gender === "male" ? "ذكر" : "أنثى"}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="mt-3 flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-lime bg-transparent px-3 py-1 text-[12.5px] font-extrabold text-lime">
-                    <Trophy className="h-3.5 w-3.5" strokeWidth={2.4} />
-                    {me.points} نقطة
-                  </span>
+              <>
+                <PlayerCard
+                  name={me.name}
+                  handle={me.handle}
+                  grade={me.grade}
+                  gender={me.gender ?? null}
+                  governorate={me.governorate ?? me.city ?? null}
+                  avatarKey={me.avatarKey ?? null}
+                  points={me.points}
+                  streakCount={me.streakCount ?? 0}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Link href="/me" className="inline-flex min-h-[40px] items-center rounded-full border-2 border-ink bg-paper px-4 text-[12.5px] font-extrabold text-ink shadow-pop-sm hover:bg-butter">
+                    ملفي ونقاطي
+                  </Link>
                   <button
                     type="button"
                     onClick={logout}
-                    className="press-pop mr-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-full border-2 border-cream/35 px-3 text-[12px] font-extrabold text-ink/80 hover:border-vermilion hover:bg-vermilion hover:text-ink"
+                    className="press-pop inline-flex min-h-[40px] items-center gap-1.5 rounded-full border-2 border-ink bg-ink px-4 text-[12.5px] font-extrabold text-lime shadow-pop-sm"
                   >
-                    <LogOut className="h-3.5 w-3.5" strokeWidth={2.3} />
+                    <LogOut className="h-3.5 w-3.5" strokeWidth={2.3} aria-hidden="true" />
                     خروج
                   </button>
                 </div>
-                {me.badges.length > 0 ? (
-                  <ul className="mt-3 flex flex-wrap gap-1.5">
-                    {me.badges.map((b) => (
-                      <li
-                        key={b}
-                        className="rounded-full border-2 border-ink bg-tangerine px-2.5 py-0.5 text-[11px] font-extrabold text-ink"
-                      >
-                        {b}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
+              </>
             ) : (
               <div className="rounded-card border-[3px] border-ink bg-lime p-4 shadow-pop">
                 <p className="font-lalezar text-[21px] leading-tight text-ink">لسه مش مشترك؟</p>
                 <p className="mt-2 text-[13.5px] font-semibold leading-relaxed text-ink/78">
-                  اعمل حساب في أقل من دقيقة، وانشر شرحك أو اطلب مساعدة في أي درس.
+                  اعمل حساب في أقل من دقيقة، وابدأ تكسب نقاط وتطلع مستويات.
                 </p>
                 <Button onClick={() => setModal("auth")} variant="ink" size="sm" className="mt-3.5 w-full">
                   اعمل حساب مجاناً
@@ -820,37 +791,7 @@ export function BoardClient({
               </div>
             )}
 
-            {/* لوحة الشرف */}
-            <div className="rounded-card border-[3px] border-ink bg-paper p-4 shadow-pop">
-              <h2 className="flex items-center gap-2 font-lalezar text-[20px] text-ink">
-                <Medal className="h-5 w-5 text-vermilion" strokeWidth={2.1} />
-                أشطر المساعدين
-              </h2>
-              <ol className="mt-3 flex flex-col gap-2">
-                {top.map((s, i) => (
-                  <li
-                    key={s.id}
-                    className="flex items-center gap-2.5 rounded-btn border-2 border-ink/15 bg-cream p-2"
-                  >
-                    <span
-                      className={cn(
-                        "grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-ink font-lalezar text-[13px]",
-                        i === 0 ? "bg-lime text-ink" : i === 1 ? "bg-tangerine text-ink" : "bg-butter text-ink",
-                      )}
-                    >
-                      {(i + 1).toLocaleString("en-US")}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-extrabold text-ink">{s.name}</span>
-                      <span className="block truncate text-[11px] font-bold text-ink/62">{s.grade}</span>
-                    </span>
-                    <span className="shrink-0 font-lalezar text-[15px] text-cobalt">
-                      {s.points.toLocaleString("en-US")}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            <Leaderboard rows={top} />
 
             {/* المواد النشطة */}
             <div className="rounded-card border-[3px] border-ink bg-butter p-4 shadow-pop">

@@ -43,7 +43,7 @@ export default async function BoardPage({
     getFeed({ kind, subject, grade, q, viewerId: me?.id ?? null, limit: 30 }),
     getBoardStats(),
     getSubjectsInUse(),
-    getTopStudents(5),
+    getTopStudents(10),
   ]);
 
   return (
@@ -66,6 +66,8 @@ export default async function BoardPage({
                   governorate: me.governorate,
                   gender: me.gender,
                   phone: me.phone,
+                  avatarKey: me.avatarKey,
+                  streakCount: me.streakCount,
                   tone: me.tone,
                   points: me.points,
                   badges: me.badges,

@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
+  jsonb,
   index,
   integer,
   pgTable,
@@ -40,13 +42,18 @@ export const students = pgTable(
     tone: varchar("tone", { length: 16 }).notNull().default("cobalt"),
     points: integer("points").notNull().default(0),
     badges: text("badges").array().notNull().default(sql`'{}'::text[]`),
+    streakCount: integer("streak_count").notNull().default(0),
+    longestStreak: integer("longest_streak").notNull().default(0),
+    lastActiveDate: date("last_active_date", { mode: "string" }),
+    avatarKey: varchar("avatar_key", { length: 24 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     check("students_points_chk", sql`${t.points} >= 0`),
+    check("students_streak_chk", sql`${t.streakCount} >= 0 AND ${t.longestStreak} >= 0`),
     check("students_account_type_chk", sql`${t.accountType} IN ('student', 'owner')`),
     check("students_gender_chk", sql`${t.gender} IN ('male', 'female', 'unspecified')`),
-    check("students_role_chk", sql`${t.role} IN ('student', 'owner')`),
+    check("students_role_chk", sql`${t.role} IN ('student', 'moderator', 'owner')`),
     check("students_status_chk", sql`${t.status} IN ('active', 'suspended')`),
     uniqueIndex("students_handle_idx").on(t.handle),
     uniqueIndex("students_phone_idx").on(t.phone),
@@ -155,6 +162,44 @@ export const reactions = pgTable(
     check("reactions_kind_chk", sql`${t.kind} IN ('like', 'save')`),
   ],
 );
+
+/** سجل كل حركة نقاط (شفافية + منع التلاعب) */
+export const pointEvents = pgTable(
+  "point_events",
+  {
+    id: varchar("id", { length: 32 }).primaryKey(),
+    studentId: varchar("student_id", { length: 32 })
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    delta: integer("delta").notNull(),
+    reason: varchar("reason", { length: 32 }).notNull(),
+    meta: text("meta"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("point_events_student_idx").on(t.studentId, t.createdAt)],
+);
+
+/** سجل تحركات المالك/الإدارة */
+export const adminLogs = pgTable(
+  "admin_logs",
+  {
+    id: varchar("id", { length: 32 }).primaryKey(),
+    actorId: varchar("actor_id", { length: 32 }).notNull(),
+    action: varchar("action", { length: 48 }).notNull(),
+    targetType: varchar("target_type", { length: 24 }).notNull(),
+    targetId: varchar("target_id", { length: 64 }).notNull(),
+    details: text("details"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("admin_logs_created_idx").on(t.createdAt)],
+);
+
+/** إعدادات المنصة: نقاط، إعلانات... */
+export const appSettings = pgTable("app_settings", {
+  key: varchar("key", { length: 64 }).primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export type Student = typeof students.$inferSelect;
 export type Post = typeof posts.$inferSelect;

@@ -13,10 +13,11 @@ import {
 } from "lucide-react";
 import { ProtectedYouTubePlayer } from "@/components/video/ProtectedYouTubePlayer";
 import { cn, timeAgoAr } from "@/lib/utils";
+import { avatarSrc } from "@/lib/gamification";
 import type { FeedAuthor, FeedPost } from "@/lib/board-types";
 import { TONE_CLASS } from "@/lib/board-types";
 
-export function Avatar({ author, size = 44 }: { author: FeedAuthor; size?: number }) {
+function AvatarInitials({ author, size = 44 }: { author: FeedAuthor; size?: number }) {
   const initials = author.name
     .split(/\s+/)
     .slice(0, 2)
@@ -33,6 +34,20 @@ export function Avatar({ author, size = 44 }: { author: FeedAuthor; size?: numbe
     >
       {initials}
     </span>
+  );
+}
+
+export function Avatar({ author, size = 44 }: { author: FeedAuthor; size?: number }) {
+  if (!author.avatarKey) return <AvatarInitials author={author} size={size} />;
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={avatarSrc(author.avatarKey, author.gender)}
+      alt=""
+      width={size}
+      height={size}
+      className="shrink-0 rounded-full border-2 border-ink bg-paper shadow-pop-sm"
+    />
   );
 }
 

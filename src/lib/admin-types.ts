@@ -1,20 +1,29 @@
+import type { Announcement } from "@/db/points";
+import type { PointsConfig } from "@/lib/gamification";
+
 export type AdminUser = {
   id: string;
   name: string;
   handle: string;
   phone: string | null;
+  email: string | null;
   governorate: string | null;
-  accountType: string;
   gender: string;
+  grade: string;
+  accountType: string;
   role: string;
   status: string;
   points: number;
+  streakCount: number;
+  longestStreak: number;
+  avatarKey: string | null;
   createdAt: string;
 };
 
 export type AdminPost = {
   id: string;
   title: string;
+  body: string;
   kind: string;
   subject: string;
   status: string;
@@ -33,6 +42,16 @@ export type AdminSocialLink = {
   isActive: boolean;
 };
 
+export type AdminLog = {
+  id: string;
+  actorHandle: string | null;
+  action: string;
+  targetType: string;
+  targetId: string;
+  details: string | null;
+  createdAt: string;
+};
+
 export type AdminOverview = {
   stats: {
     students: number;
@@ -44,4 +63,7 @@ export type AdminOverview = {
   users: AdminUser[];
   posts: AdminPost[];
   socials: AdminSocialLink[];
+  points: PointsConfig;
+  announcement: Announcement;
+  logs: AdminLog[];
 };
