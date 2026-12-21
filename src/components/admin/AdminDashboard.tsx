@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleHelp, LogOut, Medal, NotebookPen, Shield, TrendingUp, User, Video, Link2 } from "lucide-react";
 import { LogoImage } from "@/components/brand/LogoImage";
@@ -9,7 +9,7 @@ import { AdminUsers } from "@/components/admin/AdminUsers";
 import { AdminPosts } from "@/components/admin/AdminPosts";
 import { AdminSettings } from "@/components/admin/AdminSettings";
 import { Button } from "@/components/ui/Button";
-import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { ConfirmDialog } from "@/components/ui/ActionDialog";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { AdminOverview } from "@/lib/admin-types";
 import { REASON_LABELS } from "@/lib/gamification";
@@ -29,7 +29,6 @@ const TABS: { id: Tab; label: string; Icon: typeof TrendingUp }[] = [
 
 export function AdminDashboard({ initial, owner }: { initial: AdminOverview; owner: { name: string; handle: string } }) {
   const toast = useToast();
-  const { confirm } = useConfirm();
   const router = useRouter();
   const [data, setData] = useState<AdminOverview>(initial);
   const [tab, setTab] = useState<Tab>("overview");
@@ -45,21 +44,12 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
     }
   }, [toast]);
 
-  const act: AdminAct = useCallback(
-    async (body, confirmText) => {
-      if (confirmText) {
-        const actionName = String(body.action ?? "");
-        const isDanger = actionName.startsWith("delete") || actionName === "suspendUser";
-        const approved = await confirm({
-          title: isDanger ? "تأكيد إجراء حساس" : "تأكيد الإجراء",
-          description: confirmText,
-          confirmLabel: isDanger ? "نعم، نفّذ الآن" : "تأكيد",
-          cancelLabel: "تراجع",
-          tone: isDanger ? "danger" : "warning",
-          icon: isDanger ? "delete" : "shield",
-        });
-        if (!approved) return false;
-      }
+  const [confirmation, setConfirmation] = useState<{ body: Record<string, unknown>; message: string } | null>(null);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const confirmationResolver = useRef<((result: boolean) => void) | null>(null);
+
+  const execute = useCallback(
+    async (body: Record<string, unknown>) => {
       setBusy(`${String(body.action)}:${String(body.id ?? "")}`);
       try {
         const res = await fetch("/api/admin", {
@@ -72,7 +62,7 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
           toast.notify({ type: "error", message: json.error ?? "مقدرناش ننفذ الإجراء" });
           return false;
         }
-        toast.notify({ type: "success", message: "تم تنفيذ الإجراء وتسجيله في السجل" });
+        toast.notify({ type: "success", message: "تم التنفيذ" });
         await load(q);
         return true;
       } catch {
@@ -82,27 +72,54 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
         setBusy(null);
       }
     },
-    [confirm, load, q, toast],
+    [load, q, toast],
   );
 
-  const logout = async () => {
-    const approved = await confirm({
-      title: "خروج من لوحة المالك؟",
-      description: "هيتم إغلاق جلسة المالك على الجهاز ده بأمان.",
-      confirmLabel: "خروج آمن",
-      cancelLabel: "خليك في اللوحة",
-      tone: "danger",
-      icon: "logout",
-    });
-    if (!approved) return;
+  const act: AdminAct = useCallback(
+    (body, confirmText) => {
+      if (!confirmText) return execute(body);
+      return new Promise<boolean>((resolve) => {
+        confirmationResolver.current = resolve;
+        setConfirmation({ body, message: confirmText });
+      });
+    },
+    [execute],
+  );
 
-    await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "logout" }),
+  const resolveConfirmation = (accepted: boolean) => {
+    const resolver = confirmationResolver.current;
+    const pending = confirmation;
+    if (!accepted || !pending) {
+      confirmationResolver.current = null;
+      setConfirmation(null);
+      resolver?.(false);
+      return;
+    }
+    void execute(pending.body).then((result) => {
+      confirmationResolver.current = null;
+      setConfirmation(null);
+      resolver?.(result);
     });
-    toast.notify({ type: "info", message: "تم تسجيل خروج المالك بأمان" });
-    router.refresh();
+  };
+
+  const [logoutBusy, setLogoutBusy] = useState(false);
+
+  const logout = async () => {
+    setLogoutBusy(true);
+    try {
+      const response = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "logout" }),
+      });
+      if (!response.ok) throw new Error("logout failed");
+      setLogoutOpen(false);
+      router.refresh();
+    } catch {
+      toast.notify({ type: "error", message: "مقدرناش نسجّل الخروج، جرّب تاني" });
+    } finally {
+      setLogoutBusy(false);
+    }
   };
 
   const stats = [
@@ -129,7 +146,7 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
               </p>
             </div>
           </div>
-          <Button type="button" variant="paper" size="sm" onClick={logout} icon={<LogOut className="h-4 w-4" />} className="self-start sm:self-auto">
+          <Button type="button" variant="paper" size="sm" onClick={() => setLogoutOpen(true)} icon={<LogOut className="h-4 w-4" />} className="self-start sm:self-auto">
             خروج آمن
           </Button>
         </header>
@@ -195,7 +212,7 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
             <AdminUsers users={data.users} q={q} setQ={setQ} onSearch={() => load(q)} act={act} busy={busy} />
           ) : null}
 
-          {tab === "posts" ? <AdminPosts posts={data.posts} act={act} busy={busy} /> : null}
+          {tab === "posts" ? <AdminPosts posts={data.posts} replies={data.replies} act={act} busy={busy} /> : null}
 
           {tab === "settings" ? <AdminSettings points={data.points} announcement={data.announcement} act={act} busy={busy} /> : null}
 
@@ -235,6 +252,27 @@ export function AdminDashboard({ initial, owner }: { initial: AdminOverview; own
           كل الإجراءات بتتحقق من دور المالك على الخادم وبتتسجل.
         </p>
       </div>
+
+      <ConfirmDialog
+        open={confirmation !== null}
+        title="تأكيد الإجراء"
+        message={confirmation?.message ?? ""}
+        confirmLabel="نعم، نفّذ"
+        tone="vermilion"
+        busy={busy !== null}
+        onCancel={() => resolveConfirmation(false)}
+        onConfirm={() => resolveConfirmation(true)}
+      />
+      <ConfirmDialog
+        open={logoutOpen}
+        title="تسجيل خروج المالك"
+        message="هتقفل جلسة الإدارة على الجهاز ده. متأكد إنك عايز تخرج؟"
+        confirmLabel="خروج آمن"
+        tone="ink"
+        busy={logoutBusy}
+        onCancel={() => setLogoutOpen(false)}
+        onConfirm={logout}
+      />
     </main>
   );
 }

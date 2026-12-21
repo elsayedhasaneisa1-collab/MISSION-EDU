@@ -1,12 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Flame, Lock, LogOut, Shield } from "lucide-react";
+import { Flame, Lock, Shield } from "lucide-react";
 import { PlayerCard } from "@/components/gamification/PlayerCard";
 import { Button } from "@/components/ui/Button";
-import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { useToast } from "@/components/ui/ToastProvider";
 import { REASON_LABELS, avatarSrc, type LevelInfo, defaultAvatarKey } from "@/lib/gamification";
 import { timeAgoAr, cn } from "@/lib/utils";
@@ -39,8 +36,6 @@ export function ProfileClient({
   ledger: LedgerItem[];
 }) {
   const toast = useToast();
-  const { confirm } = useConfirm();
-  const router = useRouter();
   const [avatarKey, setAvatarKey] = useState(student.avatarKey ?? defaultAvatarKey(student.gender));
   const [busy, setBusy] = useState(false);
   const [current, setCurrent] = useState("");
@@ -61,7 +56,7 @@ export function ProfileClient({
         return;
       }
       setAvatarKey(key);
-      toast.notify({ type: "success", title: "شكل جديد!", message: "الأفاتار الجديد اتثبّت على بطاقتك." });
+      toast.notify({ type: "success", message: "الأفاتار اتغيّر" });
     } catch {
       toast.notify({ type: "error", message: "الاتصال مقطوع، جرّب تاني" });
     } finally {
@@ -71,16 +66,6 @@ export function ProfileClient({
 
   const changePassword = async (event: React.FormEvent) => {
     event.preventDefault();
-    const approved = await confirm({
-      title: "تغيير كلمة المرور؟",
-      description: "لحمايتك، تغيير كلمة المرور هيقفل الجلسة الحالية على كل الأجهزة وهتسجّل دخولك تاني بالكلمة الجديدة.",
-      confirmLabel: "أيوه، غيّرها",
-      cancelLabel: "تراجع",
-      tone: "warning",
-      icon: "shield",
-    });
-    if (!approved) return;
-
     setBusy(true);
     try {
       const res = await fetch("/api/me", {
@@ -94,9 +79,7 @@ export function ProfileClient({
         return;
       }
       setLoggedOut(true);
-      setCurrent("");
-      setNext("");
-      toast.notify({ type: "success", title: "تم التغيير", message: "غيّرت كلمة المرور. سجّل دخولك تاني." });
+      toast.notify({ type: "success", title: "تم", message: "غيّرت كلمة المرور. سجّل دخولك تاني." });
     } catch {
       toast.notify({ type: "error", message: "الاتصال مقطوع، جرّب تاني" });
     } finally {
@@ -104,36 +87,7 @@ export function ProfileClient({
     }
   };
 
-  const handleLogout = async () => {
-    const approved = await confirm({
-      title: "تسجيل الخروج؟",
-      description: `هتخرج من حساب @${student.handle}. نقاطك واستريكك محفوظين وتقدر ترجع في أي وقت برقم موبايلك وكلمة المرور.`,
-      confirmLabel: "سجّل خروج",
-      cancelLabel: "خليك موجود",
-      tone: "danger",
-      icon: "logout",
-    });
-    if (!approved) return;
-
-    setBusy(true);
-    try {
-      await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "logout" }),
-      });
-      toast.notify({ type: "info", title: "مع السلامة!", message: "اتسجلت خروج بأمان.. مستنيينك ترجع." });
-      router.push("/board");
-      router.refresh();
-    } catch {
-      toast.notify({ type: "error", message: "الاتصال مقطوع، جرّب تاني" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const field =
-    "min-h-[46px] w-full rounded-btn border-2 border-ink bg-paper px-3.5 text-[16px] font-semibold text-ink outline-none focus:border-cobalt sm:text-[14px]";
+  const field = "min-h-[46px] w-full rounded-btn border-2 border-ink bg-paper px-3.5 text-[16px] font-semibold text-ink outline-none focus:border-cobalt sm:text-[14px]";
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
@@ -148,27 +102,6 @@ export function ProfileClient({
           points={student.points}
           streakCount={student.streakCount}
         />
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <Link
-            href="/board?mode=publish"
-            className="press-pop inline-flex min-h-[44px] items-center justify-center rounded-full border-[3px] border-ink bg-cobalt px-4 text-[13.5px] font-extrabold text-cream shadow-pop-sm hover:bg-cobalt-dark"
-          >
-            انشر شرح / طلب
-          </Link>
-          <Button
-            type="button"
-            variant="vermilion"
-            size="sm"
-            disabled={busy}
-            onClick={handleLogout}
-            icon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-            iconPosition="start"
-            className="min-h-[44px] w-full"
-          >
-            تسجيل خروج
-          </Button>
-        </div>
 
         <section className="grid grid-cols-2 gap-3" aria-label="الاستريك">
           <div className="rounded-card border-2 border-ink bg-tangerine p-4 text-center shadow-pop-sm">
@@ -191,35 +124,12 @@ export function ProfileClient({
           </h2>
           {loggedOut ? (
             <p className="mt-3 rounded-btn border-2 border-ink bg-lime p-3 text-[13px] font-extrabold text-ink">
-              اتقفلت الجلسة.{" "}
-              <Link href="/register" className="underline">
-                سجّل دخولك من هنا
-              </Link>
-              .
+              اتقفلت الجلسة. <a href="/register" className="underline">سجّل دخولك من هنا</a>.
             </p>
           ) : (
             <form onSubmit={changePassword} className="mt-3 grid gap-3">
-              <input
-                className={field}
-                type="password"
-                dir="ltr"
-                value={current}
-                onChange={(e) => setCurrent(e.target.value)}
-                placeholder="كلمة المرور الحالية"
-                autoComplete="current-password"
-                required
-              />
-              <input
-                className={field}
-                type="password"
-                dir="ltr"
-                value={next}
-                onChange={(e) => setNext(e.target.value)}
-                placeholder="كلمة مرور جديدة (8 حروف على الأقل)"
-                autoComplete="new-password"
-                minLength={8}
-                required
-              />
+              <input className={field} type="password" dir="ltr" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="كلمة المرور الحالية" autoComplete="current-password" required />
+              <input className={field} type="password" dir="ltr" value={next} onChange={(e) => setNext(e.target.value)} placeholder="كلمة مرور جديدة (8 حروف على الأقل)" autoComplete="new-password" minLength={8} required />
               <Button type="submit" variant="primary" size="md" disabled={busy}>
                 {busy ? "بنحفظ…" : "غيّر كلمة المرور"}
               </Button>
@@ -230,14 +140,8 @@ export function ProfileClient({
 
       <div className="min-w-0 space-y-6">
         <section className="rounded-card border-[3px] border-ink bg-paper p-4 shadow-pop sm:p-5" aria-labelledby="avatar-title">
-          <h2 id="avatar-title" className="font-lalezar text-[20px] text-ink">
-            اختار أفاتارك
-          </h2>
-          <p className="mt-1 text-[12.5px] font-bold text-ink/65">
-            كل أفاتار بيتفتح لما توصل لمستوى معين. اتفتح لك{" "}
-            {avatarOptions.filter((a) => a.minLevel <= level.level).length.toLocaleString("en-US")} من{" "}
-            {avatarOptions.length.toLocaleString("en-US")}.
-          </p>
+          <h2 id="avatar-title" className="font-lalezar text-[20px] text-ink">اختار أفاتارك</h2>
+          <p className="mt-1 text-[12.5px] font-bold text-ink/65">كل أفاتار بيتفتح لما توصل لمستوى معين. اتفتح لك {avatarOptions.filter((a) => a.minLevel <= level.level).length.toLocaleString("en-US")} من {avatarOptions.length.toLocaleString("en-US")}.</p>
           <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
             {avatarOptions.map((avatar) => {
               const unlocked = avatar.minLevel <= level.level;
@@ -272,9 +176,7 @@ export function ProfileClient({
         </section>
 
         <section className="rounded-card border-[3px] border-ink bg-paper p-4 shadow-pop sm:p-5" aria-labelledby="ledger-title">
-          <h2 id="ledger-title" className="font-lalezar text-[20px] text-ink">
-            آخر حركات النقاط
-          </h2>
+          <h2 id="ledger-title" className="font-lalezar text-[20px] text-ink">آخر حركات النقاط</h2>
           {ledger.length === 0 ? (
             <p className="mt-3 text-[13px] font-bold text-ink/65">لسه مفيش حركات. ابدأ بتسجيل الدخول اليومي.</p>
           ) : (

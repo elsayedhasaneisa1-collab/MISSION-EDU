@@ -12,7 +12,11 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-/** يرجع المستخدم فقط إذا كانت الجلسة صحيحة والحساب غير موقوف. */
+/**
+ * التحقق من الجلسة يتم من الداتابيز في كل طلب حساس.
+ * لا نخزّن صلاحيات أو حالات حساب في الذاكرة؛ الإيقاف وتغيير كلمة المرور
+ * لازم يشتغلوا فوراً عبر كل Routes ونسخ السيرفر.
+ */
 export async function getSessionStudent(): Promise<Student | null> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
@@ -63,7 +67,6 @@ export async function setSession(studentId: string): Promise<void> {
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    // في بيئة المعاينة المحليةHTTP؛ يمكن تفعيل secure=true في الإنتاج فوق HTTPS.
     secure: process.env.COOKIE_SECURE === "true",
     path: "/",
     maxAge: SESSION_DAYS * 24 * 60 * 60,

@@ -15,38 +15,34 @@ export const SOCIAL_PLATFORMS = [
   { value: "email", label: "بريد إلكتروني", placeholder: "mailto:name@example.com" },
 ] as const;
 
-const SOCIAL_TTL_MS = 60_000;
-let activeSocialCache: { at: number; value: PublicSocialLink[] } | null = null;
-
-export function invalidateSocialCache(): void {
-  activeSocialCache = null;
-}
-
 function normalizeUrl(platform: string, value: string): string {
-  const trimmed = value.trim().slice(0, 300);
-  if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed)) return "";
-  if (/^(javascript|data|vbscript):/i.test(trimmed)) return "";
+  const trimmed = value.trim().slice(0, 500);
+  if (!trimmed) throw new Error("اكتب الرابط الأول");
 
   if (platform === "phone") {
-    const cleaned = trimmed.replace(/^tel:/i, "").replace(/[\s\-()]/g, "");
-    if (!/^\+?[0-9]{7,15}$/.test(cleaned)) return "";
-    return cleaned.startsWith("+") ? `tel:${cleaned}` : `tel:+20${cleaned.replace(/^0/, "")}`;
+    const digits = trimmed.replace(/[\s()-]/g, "");
+    if (!/^\+?[0-9]{8,15}$/.test(digits)) throw new Error("رقم الهاتف غير صحيح");
+    return digits.startsWith("+") ? `tel:${digits}` : `tel:+20${digits.replace(/^0/, "")}`;
   }
   if (platform === "email") {
-    const cleaned = trimmed.replace(/^mailto:/i, "");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) return "";
-    return `mailto:${cleaned}`;
+    const email = trimmed.replace(/^mailto:/i, "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      throw new Error("البريد الإلكتروني غير صحيح");
+    }
+    return `mailto:${email.toLowerCase()}`;
   }
 
   const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let parsed: URL;
   try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "";
-    if (!parsed.hostname || !parsed.hostname.includes(".")) return "";
-    return parsed.toString();
+    parsed = new URL(candidate);
   } catch {
-    return "";
+    throw new Error("الرابط غير صالح");
   }
+  if (parsed.protocol !== "https:" || !parsed.hostname.includes(".") || parsed.username || parsed.password) {
+    throw new Error("لازم رابط HTTPS صحيح بدون بيانات دخول");
+  }
+  return parsed.toString();
 }
 
 async function getActiveSocialLinksRaw(): Promise<PublicSocialLink[]> {
@@ -91,8 +87,8 @@ export async function upsertSocialLink(input: {
     ? input.platform
     : "globe";
   const url = normalizeUrl(platform, input.url);
-  if (!url) throw new Error("رابط غير صحيح أو بروتوكول غير مسموح به");
-  const label = (input.label?.trim() || SOCIAL_PLATFORMS.find((item) => item.value === platform)?.label || "رابط").slice(0, 60);
+  if (!url) throw new Error("رابط غير صحيح");
+  const label = input.label?.trim() || SOCIAL_PLATFORMS.find((item) => item.value === platform)?.label || "رابط";
 
   const existing = input.id
     ? await db.select().from(socialLinks).where(eq(socialLinks.id, input.id)).limit(1)
@@ -104,7 +100,6 @@ export async function upsertSocialLink(input: {
       .set({ platform, label, url, isActive: input.isActive ?? existing[0].isActive })
       .where(eq(socialLinks.id, existing[0].id))
       .returning();
-    invalidateSocialCache();
     return updated;
   }
 
@@ -119,33 +114,25 @@ export async function upsertSocialLink(input: {
       isActive: input.isActive ?? true,
     })
     .returning();
-  invalidateSocialCache();
   return created;
 }
 
 export async function toggleSocialLink(id: string, isActive: boolean) {
   const rows = await db.update(socialLinks).set({ isActive }).where(eq(socialLinks.id, id)).returning({ id: socialLinks.id });
-  invalidateSocialCache();
   return rows.length > 0;
 }
 
 export async function deleteSocialLink(id: string) {
   const rows = await db.delete(socialLinks).where(eq(socialLinks.id, id)).returning({ id: socialLinks.id });
-  invalidateSocialCache();
   return rows.length > 0;
 }
 
-/** روابط السوشيال للعرض العام (مع كاش 60 ثانية لتوفير موارد الداتابيز). */
+/** روابط السوشيال للعرض العام: لو الداتابيز مش متاحة الصفحة تفضل شغالة بدون روابط. */
 export async function getActiveSocialLinks(): Promise<PublicSocialLink[]> {
-  if (activeSocialCache && Date.now() - activeSocialCache.at < SOCIAL_TTL_MS) {
-    return activeSocialCache.value;
-  }
   try {
-    const value = await getActiveSocialLinksRaw();
-    activeSocialCache = { at: Date.now(), value };
-    return value;
+    return await getActiveSocialLinksRaw();
   } catch (error) {
     console.error("[social] failed to load links:", error instanceof Error ? error.message : error);
-    return activeSocialCache?.value ?? [];
+    return [];
   }
 }

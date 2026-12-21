@@ -33,6 +33,17 @@ export type AdminPost = {
   authorHandle: string;
 };
 
+export type AdminReply = {
+  id: string;
+  body: string;
+  isAccepted: boolean;
+  createdAt: string;
+  postId: string;
+  postTitle: string;
+  authorName: string;
+  authorHandle: string;
+};
+
 export type AdminSocialLink = {
   id: string;
   platform: string;
@@ -62,6 +73,7 @@ export type AdminOverview = {
   };
   users: AdminUser[];
   posts: AdminPost[];
+  replies: AdminReply[];
   socials: AdminSocialLink[];
   points: PointsConfig;
   announcement: Announcement;

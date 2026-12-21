@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { ensureSeed, getBoardStats, getFeed, getSubjectsInUse, getTopStudents, createPost } from "@/db/queries";
+import { ensureSeed, getBoardStats, getFeed, getSubjectsInUse, getTopStudents, createPost, getStudentById } from "@/db/queries";
+import { getPointsConfig } from "@/db/points";
 import { getSessionStudentId } from "@/lib/session";
-import { assertSameOrigin, clientKey, rateLimit, readJsonLimited } from "@/lib/api-security";
+import { assertSameOrigin, clientKey, rateLimit, readJsonLimited, securityErrorResponse } from "@/lib/api-security";
 import { parseYouTubeId } from "@/lib/utils";
 import type { PostKind } from "@/db/schema";
 
@@ -26,9 +27,6 @@ const SUBJECTS = [
 ];
 
 export async function GET(req: Request) {
-  if (!rateLimit(clientKey(req, "posts-read"), 120, 60_000)) {
-    return NextResponse.json({ error: "طلبات كتيرة، استنى لحظة" }, { status: 429 });
-  }
   const url = new URL(req.url);
   const kindParam = url.searchParams.get("kind");
   const kind: PostKind | "all" =
@@ -75,7 +73,9 @@ export async function POST(req: Request) {
   let payload: CreateBody;
   try {
     payload = (await readJsonLimited(req)) as CreateBody;
-  } catch {
+  } catch (error) {
+    const securityError = securityErrorResponse(error);
+    if (securityError) return securityError;
     return NextResponse.json({ error: "بيانات مش مفهومة" }, { status: 400 });
   }
 
@@ -112,7 +112,17 @@ export async function POST(req: Request) {
     tags: Array.isArray(payload.tags) ? payload.tags.filter(Boolean).slice(0, 6) : [],
   });
 
-  return NextResponse.json({ ok: true, post: { ...post, youtubeUrl: null } }, { status: 201 });
+  const [actor, cfg] = await Promise.all([getStudentById(studentId), getPointsConfig()]);
+  const pointsAwarded = kind === "lesson" ? cfg.lesson : cfg.request;
+  return NextResponse.json(
+    {
+      ok: true,
+      post: { ...post, youtubeUrl: null },
+      pointsAwarded,
+      pointsBalance: actor?.points ?? null,
+    },
+    { status: 201 },
+  );
 }
 
 

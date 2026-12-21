@@ -10,8 +10,7 @@ import { cairoDay, sanitizePointsConfig, type PointsConfig } from "@/lib/gamific
  * - الإعدادات والـ leaderboard مخزنين في الذاكرة لفترة قصيرة عشان نوفر الداتابيز.
  */
 
-const SETTINGS_TTL_MS = 30_000;
-const LEADERBOARD_TTL_MS = 60_000;
+const LEADERBOARD_VERSION_KEY = "leaderboard_version";
 const LEADERBOARD_SIZE = 50;
 
 export type Announcement = { text: string; active: boolean };
@@ -31,16 +30,10 @@ export type LeaderRow = {
 
 export type LedgerRow = { id: string; delta: number; reason: string; createdAt: string };
 
-export type CheckInResult = { alreadyDone: boolean; awarded: number; streak: number; longestStreak: number };
+export type CheckInResult = { alreadyDone: boolean; awarded: number; streak: number; longestStreak: number; pointsBalance: number };
 
-type Entry<T> = { at: number; value: T };
-let pointsCache: Entry<PointsConfig> | null = null;
-let announcementCache: Entry<Announcement> | null = null;
-let leaderboardCache: Entry<LeaderRow[]> | null = null;
-
-function fresh<T>(entry: Entry<T> | null, ttl: number): T | null {
-  return entry && Date.now() - entry.at < ttl ? entry.value : null;
-}
+type LeaderboardCache = { version: number; rows: LeaderRow[] };
+let leaderboardCache: LeaderboardCache | null = null;
 
 async function readSetting(key: string): Promise<unknown> {
   const rows = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, key)).limit(1);
@@ -63,42 +56,29 @@ export function sanitizeAnnouncement(input: unknown): Announcement {
 /* ---------------- الإعدادات ---------------- */
 
 export async function getPointsConfig(): Promise<PointsConfig> {
-  const cached = fresh(pointsCache, SETTINGS_TTL_MS);
-  if (cached) return cached;
-  const value = sanitizePointsConfig(await readSetting("points"));
-  pointsCache = { at: Date.now(), value };
-  return value;
+  // قراءة Primary Key صغيرة ودقيقة عبر كل الـ Routes؛ مفيش إعدادات قديمة.
+  return sanitizePointsConfig(await readSetting("points"));
 }
 
 export async function savePointsConfig(input: unknown): Promise<PointsConfig> {
   const value = sanitizePointsConfig(input);
   await writeSetting("points", value);
-  pointsCache = null;
   return value;
 }
 
 export async function getAnnouncement(): Promise<Announcement> {
-  const cached = fresh(announcementCache, SETTINGS_TTL_MS);
-  if (cached) return cached;
-  const value = sanitizeAnnouncement(await readSetting("announcement"));
-  announcementCache = { at: Date.now(), value };
-  return value;
+  return sanitizeAnnouncement(await readSetting("announcement"));
 }
 
 export async function saveAnnouncement(input: unknown): Promise<Announcement> {
   const value = sanitizeAnnouncement(input);
   await writeSetting("announcement", value);
-  announcementCache = null;
   return value;
 }
 
 /* ---------------- النقاط ---------------- */
 
 /** يضيف/يخصم نقاط مع سجل كامل. الرصيد مش بيقل عن صفر. */
-export function invalidateLeaderboardCache(): void {
-  leaderboardCache = null;
-}
-
 export async function awardPoints(studentId: string, delta: number, reason: string, meta?: Record<string, unknown>): Promise<void> {
   if (!Number.isInteger(delta) || delta === 0) return;
   await db.transaction(async (tx) => {
@@ -115,7 +95,7 @@ export async function awardPoints(studentId: string, delta: number, reason: stri
       .set({ points: sql`greatest(${students.points} + ${delta}, 0)` })
       .where(eq(students.id, studentId));
   });
-  leaderboardCache = null;
+  await bumpLeaderboardVersion();
 }
 
 /**
@@ -129,7 +109,7 @@ export async function dailyCheckIn(studentId: string): Promise<CheckInResult> {
 
   return db.transaction(async (tx) => {
     const rows = await tx
-      .select({ lastDay: students.lastActiveDate, streak: students.streakCount, longest: students.longestStreak })
+      .select({ lastDay: students.lastActiveDate, streak: students.streakCount, longest: students.longestStreak, points: students.points })
       .from(students)
       .where(eq(students.id, studentId))
       .limit(1)
@@ -139,7 +119,7 @@ export async function dailyCheckIn(studentId: string): Promise<CheckInResult> {
     if (!me) throw new Error("student not found");
 
     if (me.lastDay === today) {
-      return { alreadyDone: true, awarded: 0, streak: me.streak, longestStreak: me.longest };
+      return { alreadyDone: true, awarded: 0, streak: me.streak, longestStreak: me.longest, pointsBalance: me.points };
     }
 
     const streak = me.lastDay === yesterday ? me.streak + 1 : 1;
@@ -150,7 +130,7 @@ export async function dailyCheckIn(studentId: string): Promise<CheckInResult> {
       (streak === 7 ? cfg.milestone7 : 0) +
       (streak === 30 ? cfg.milestone30 : 0);
 
-    await tx
+    const updated = await tx
       .update(students)
       .set({
         lastActiveDate: today,
@@ -158,7 +138,8 @@ export async function dailyCheckIn(studentId: string): Promise<CheckInResult> {
         longestStreak: longest,
         points: sql`${students.points} + ${bonus}`,
       })
-      .where(eq(students.id, studentId));
+      .where(eq(students.id, studentId))
+      .returning({ points: students.points });
 
     await tx.insert(pointEvents).values({
       id: newId("pev"),
@@ -169,36 +150,55 @@ export async function dailyCheckIn(studentId: string): Promise<CheckInResult> {
       createdAt: new Date(),
     });
 
-    leaderboardCache = null;
-    return { alreadyDone: false, awarded: bonus, streak, longestStreak: longest };
+    return { alreadyDone: false, awarded: bonus, streak, longestStreak: longest, pointsBalance: updated[0]?.points ?? 0 };
+  }).then(async (result) => {
+    await bumpLeaderboardVersion();
+    return result;
   });
 }
 
 /* ---------------- المتصدرين ---------------- */
 
+async function leaderboardVersion(): Promise<number> {
+  const value = await readSetting(LEADERBOARD_VERSION_KEY);
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+/** رقم VERSION في الداتابيز يوحّد الكاش بين كل الـ Routes ونسخ السيرفر. */
+async function bumpLeaderboardVersion(): Promise<void> {
+  await db.execute(sql`
+    INSERT INTO app_settings (key, value, updated_at)
+    VALUES ('leaderboard_version', to_jsonb(1), now())
+    ON CONFLICT (key) DO UPDATE
+    SET value = to_jsonb(COALESCE((app_settings.value #>> '{}')::int, 0) + 1), updated_at = now()
+  `);
+  leaderboardCache = null;
+}
+
 export async function getLeaderboard(limit = 10): Promise<LeaderRow[]> {
   const size = Math.min(Math.max(1, Math.floor(limit)), LEADERBOARD_SIZE);
-  let rows = fresh(leaderboardCache, LEADERBOARD_TTL_MS);
-  if (!rows) {
-    rows = await db
-      .select({
-        id: students.id,
-        name: students.name,
-        handle: students.handle,
-        grade: students.grade,
-        gender: students.gender,
-        governorate: students.governorate,
-        avatarKey: students.avatarKey,
-        points: students.points,
-        streakCount: students.streakCount,
-        badges: students.badges,
-      })
-      .from(students)
-      .where(and(ne(students.role, "owner"), eq(students.status, "active")))
-      .orderBy(desc(students.points), asc(students.createdAt))
-      .limit(LEADERBOARD_SIZE);
-    leaderboardCache = { at: Date.now(), value: rows };
-  }
+  const version = await leaderboardVersion();
+  if (leaderboardCache?.version === version) return leaderboardCache.rows.slice(0, size);
+
+  const rows = await db
+    .select({
+      id: students.id,
+      name: students.name,
+      handle: students.handle,
+      grade: students.grade,
+      gender: students.gender,
+      governorate: students.governorate,
+      avatarKey: students.avatarKey,
+      points: students.points,
+      streakCount: students.streakCount,
+      badges: students.badges,
+    })
+    .from(students)
+    .where(and(ne(students.role, "owner"), eq(students.status, "active")))
+    .orderBy(desc(students.points), asc(students.createdAt))
+    .limit(LEADERBOARD_SIZE);
+
+  leaderboardCache = { version, rows };
   return rows.slice(0, size);
 }
 
