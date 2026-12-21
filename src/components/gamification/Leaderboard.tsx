@@ -12,23 +12,12 @@ export type LeaderboardEntry = {
   avatarKey?: string | null;
   points: number;
   streakCount?: number;
-  weekly?: number;
 };
 
 const RANK_STYLE = ["bg-lime text-ink", "bg-tangerine text-ink", "bg-vermilion text-ink"];
 
 /** قسم أوائل المنصة (أول 10 حسب النقاط) */
-export function Leaderboard({
-  rows,
-  title = "أوائل المنصة",
-  compact = false,
-  metric = "points",
-}: {
-  rows: LeaderboardEntry[];
-  title?: string;
-  compact?: boolean;
-  metric?: "points" | "weekly";
-}) {
+export function Leaderboard({ rows, title = "أوائل المنصة", compact = false }: { rows: LeaderboardEntry[]; title?: string; compact?: boolean }) {
   return (
     <section aria-labelledby="leaderboard-title" className="rounded-card border-[3px] border-ink bg-paper p-4 shadow-pop">
       <h2 id="leaderboard-title" className="flex items-center gap-2 font-lalezar text-[20px] text-ink">
@@ -44,7 +33,6 @@ export function Leaderboard({
         <ol className="mt-3 flex flex-col gap-2">
           {rows.map((row, i) => {
             const info = levelInfo(row.points);
-            const shown = metric === "weekly" ? (row.weekly ?? 0) : row.points;
             return (
               <li key={row.id} className="flex min-w-0 items-center gap-2.5 rounded-btn border-2 border-ink/15 bg-cream p-2">
                 <span
@@ -66,7 +54,7 @@ export function Leaderboard({
                   </span>
                 </span>
                 <span className="shrink-0 text-left">
-                  <span className="block font-lalezar text-[15px] leading-none text-cobalt">{shown.toLocaleString("en-US")}</span>
+                  <span className="block font-lalezar text-[15px] leading-none text-cobalt">{row.points.toLocaleString("en-US")}</span>
                   {row.streakCount && row.streakCount > 0 ? (
                     <span className="mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-extrabold text-ink/70">
                       <Flame className="h-3 w-3 text-vermilion" aria-hidden="true" />

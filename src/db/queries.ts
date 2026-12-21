@@ -2,7 +2,7 @@ import { and, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { posts, reactions, replies, students } from "@/db/schema";
 import type { Post, PostKind, ReactionKind, Student } from "@/db/schema";
-import { newId, parseYouTubeId, sanitizeText, slugifyHandle } from "@/lib/utils";
+import { newId, parseYouTubeId, slugifyHandle } from "@/lib/utils";
 import { ensureOwnerAccount } from "@/db/owner";
 import { awardPoints, getLeaderboard, getPointsConfig } from "@/db/points";
 import { defaultAvatarKey } from "@/lib/gamification";
@@ -50,13 +50,10 @@ export async function getFeed(filters: FeedFilters = {}): Promise<FeedPost[]> {
     ne(students.role, "owner"),
   ];
   if (kind === "lesson" || kind === "request") conditions.push(eq(posts.kind, kind));
-  const cleanSubject = sanitizeText(subject, 60);
-  const cleanGrade = sanitizeText(grade, 40);
-  const cleanQuery = sanitizeText(q, 80);
-  if (cleanSubject && cleanSubject !== "الكل") conditions.push(eq(posts.subject, cleanSubject));
-  if (cleanGrade && cleanGrade !== "الكل") conditions.push(eq(posts.grade, cleanGrade));
-  if (cleanQuery.length > 1) {
-    const escaped = cleanQuery.replace(/[\\%_]/g, "\\$&");
+  if (subject && subject !== "الكل") conditions.push(eq(posts.subject, subject));
+  if (grade && grade !== "الكل") conditions.push(eq(posts.grade, grade));
+  if (q && q.trim().length > 1) {
+    const escaped = q.trim().replace(/[\\%_]/g, "\\$&");
     const like = `%${escaped}%`;
     const searchCondition = or(ilike(posts.title, like), ilike(posts.body, like), ilike(posts.subject, like));
     if (searchCondition) conditions.push(searchCondition);
@@ -250,7 +247,7 @@ export async function createStudent(input: {
 
   const row: Student = {
     id: newId("stu"),
-    name: sanitizeText(input.name, 60),
+    name: input.name.trim().slice(0, 60),
     handle,
     grade: input.grade,
     city: input.city?.trim().slice(0, 40) ?? input.governorate?.trim().slice(0, 40) ?? null,
@@ -293,13 +290,13 @@ export async function createPost(input: {
     id: newId("pst"),
     kind: input.kind,
     studentId: input.studentId,
-    title: sanitizeText(input.title, 140),
-    subject: sanitizeText(input.subject, 60),
-    body: sanitizeText(input.body, 2000),
+    title: input.title.trim().slice(0, 140),
+    subject: input.subject.trim().slice(0, 60),
+    body: (input.body ?? "").trim().slice(0, 2000),
     grade: input.grade ?? null,
     youtubeUrl: videoId ? `https://www.youtube.com/watch?v=${videoId}` : null,
     videoId,
-    tags: (input.tags ?? []).map((tag) => sanitizeText(tag, 24)).filter(Boolean).slice(0, 6),
+    tags: (input.tags ?? []).slice(0, 6),
     status: "open",
     moderationStatus: "visible",
     views: 0,
@@ -323,7 +320,7 @@ export async function createReply(input: {
     id: newId("rpl"),
     postId: input.postId,
     studentId: input.studentId,
-    body: sanitizeText(input.body, 1200),
+    body: input.body.trim().slice(0, 1200),
     youtubeUrl: videoId ? `https://www.youtube.com/watch?v=${videoId}` : null,
     videoId,
     isAccepted: false,

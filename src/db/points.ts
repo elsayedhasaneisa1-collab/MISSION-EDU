@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { adminLogs, appSettings, pointEvents, students } from "@/db/schema";
-import { newId, sanitizeText } from "@/lib/utils";
+import { newId } from "@/lib/utils";
 import { cairoDay, sanitizePointsConfig, type PointsConfig } from "@/lib/gamification";
 
 /**
@@ -12,7 +12,6 @@ import { cairoDay, sanitizePointsConfig, type PointsConfig } from "@/lib/gamific
 
 const LEADERBOARD_VERSION_KEY = "leaderboard_version";
 const LEADERBOARD_SIZE = 50;
-const LEADERBOARD_TTL_MS = 30_000;
 
 export type Announcement = { text: string; active: boolean };
 
@@ -33,7 +32,7 @@ export type LedgerRow = { id: string; delta: number; reason: string; createdAt: 
 
 export type CheckInResult = { alreadyDone: boolean; awarded: number; streak: number; longestStreak: number; pointsBalance: number };
 
-type LeaderboardCache = { version: number; at: number; rows: LeaderRow[] };
+type LeaderboardCache = { version: number; rows: LeaderRow[] };
 let leaderboardCache: LeaderboardCache | null = null;
 
 async function readSetting(key: string): Promise<unknown> {
@@ -50,7 +49,7 @@ async function writeSetting(key: string, value: unknown): Promise<void> {
 
 export function sanitizeAnnouncement(input: unknown): Announcement {
   const source = (input && typeof input === "object" ? input : {}) as { text?: unknown; active?: unknown };
-  const text = sanitizeText(source.text, 240);
+  const text = typeof source.text === "string" ? source.text.trim().slice(0, 240) : "";
   return { text, active: source.active === true && text.length > 0 };
 }
 
@@ -87,8 +86,8 @@ export async function awardPoints(studentId: string, delta: number, reason: stri
       id: newId("pev"),
       studentId,
       delta,
-      reason: sanitizeText(reason, 32) || "system",
-      meta: meta ? sanitizeText(JSON.stringify(meta), 500) : null,
+      reason: reason.slice(0, 32),
+      meta: meta ? JSON.stringify(meta).slice(0, 500) : null,
       createdAt: new Date(),
     });
     await tx
@@ -176,17 +175,10 @@ async function bumpLeaderboardVersion(): Promise<void> {
   leaderboardCache = null;
 }
 
-/** إبطال كاش المتصدرين بعد أي تغيير في المستخدمين (حذف/إيقاف/تعديل). */
-export async function invalidateLeaderboard(): Promise<void> {
-  await bumpLeaderboardVersion();
-}
-
 export async function getLeaderboard(limit = 10): Promise<LeaderRow[]> {
   const size = Math.min(Math.max(1, Math.floor(limit)), LEADERBOARD_SIZE);
   const version = await leaderboardVersion();
-  if (leaderboardCache?.version === version && Date.now() - leaderboardCache.at < LEADERBOARD_TTL_MS) {
-    return leaderboardCache.rows.slice(0, size);
-  }
+  if (leaderboardCache?.version === version) return leaderboardCache.rows.slice(0, size);
 
   const rows = await db
     .select({
@@ -206,7 +198,7 @@ export async function getLeaderboard(limit = 10): Promise<LeaderRow[]> {
     .orderBy(desc(students.points), asc(students.createdAt))
     .limit(LEADERBOARD_SIZE);
 
-  leaderboardCache = { version, at: Date.now(), rows };
+  leaderboardCache = { version, rows };
   return rows.slice(0, size);
 }
 
@@ -225,11 +217,11 @@ export async function getLedger(studentId: string, limit = 20): Promise<LedgerRo
 export async function logAdmin(actorId: string, action: string, targetType: string, targetId: string, details?: string): Promise<void> {
   await db.insert(adminLogs).values({
     id: newId("log"),
-    actorId: sanitizeText(actorId, 32),
-    action: sanitizeText(action, 48) || "unknown",
-    targetType: sanitizeText(targetType, 24) || "system",
-    targetId: sanitizeText(targetId, 64) || "unknown",
-    details: details ? sanitizeText(details, 300) : null,
+    actorId,
+    action: action.slice(0, 48),
+    targetType: targetType.slice(0, 24),
+    targetId: targetId.slice(0, 64),
+    details: details ? details.slice(0, 300) : null,
     createdAt: new Date(),
   });
 }
