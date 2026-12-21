@@ -1,18 +1,15 @@
 import Link from "next/link";
 import { getLeaderboard } from "@/db/points";
-import { getWeeklyLeaderboard } from "@/db/engagement";
-import { LeaderboardTabs } from "@/components/gamification/LeaderboardTabs";
+import { Leaderboard } from "@/components/gamification/Leaderboard";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
 /** قسم الصفحة الرئيسية: أوائل المنصة (أول 10 حسب النقاط) */
 export async function LeaderboardSection() {
   let rows: Awaited<ReturnType<typeof getLeaderboard>> = [];
-  let weekly: Awaited<ReturnType<typeof getWeeklyLeaderboard>> = [];
   try {
-    [rows, weekly] = await Promise.all([getLeaderboard(10), getWeeklyLeaderboard(10)]);
+    rows = await getLeaderboard(10);
   } catch {
     rows = [];
-    weekly = [];
   }
 
   return (
@@ -33,7 +30,7 @@ export async function LeaderboardSection() {
           </Link>
         </div>
         <div className="mt-8 max-w-2xl">
-          <LeaderboardTabs allTime={rows} weekly={weekly} />
+          <Leaderboard rows={rows} />
         </div>
       </div>
     </section>
