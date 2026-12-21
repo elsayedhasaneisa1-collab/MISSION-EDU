@@ -120,7 +120,7 @@ export function Features() {
                         {s.name}
                       </span>
                       <span className="block text-[12.5px] font-bold text-lime">
-                        {s.count} منشور
+                        تصفح الشروحات
                       </span>
                     </span>
                   </a>

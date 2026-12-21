@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LogoImage } from "@/components/brand/LogoImage";
+import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { SocialIcon, type SocialId } from "@/components/brand/SocialIcon";
 import { siteConfig } from "@/lib/site-config";
 import { getActiveSocialLinks } from "@/db/social";
@@ -38,6 +39,9 @@ export async function SiteFooter() {
             </Link>
             <p className="mt-4 max-w-sm text-[14px] leading-[1.95] text-cream/70">{footer.about}</p>
             <p className="mt-5 font-aref text-lg text-lime">{brand.tagline}</p>
+            <div className="mt-5">
+              <InstallPrompt />
+            </div>
 
             {socials.length > 0 ? (
               <div className="mt-6 flex flex-wrap gap-2.5">

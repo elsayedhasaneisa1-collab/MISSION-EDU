@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { LearningHub } from "@/components/learning/LearningHub";
@@ -9,11 +9,7 @@ import type { BranchFilter } from "@/lib/learning-catalog";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "مركز التعلّم والمسارات الدراسية",
-  description:
-    "خطط مذاكرة قصيرة لطلاب الثانوية العامة: افهم الدرس، شوف مثال، طبّق، راجع، واستفد من شروحات زمايلك على MISSION EDU.",
-};
+export const metadata = pageMeta("مركز التعلّم والمسارات الدراسية", "خطط مذاكرة قصيرة لطلاب الثانوية العامة: افهم الدرس، شوف مثال، طبّق، راجع، واستفد من شروحات زمايلك على MISSION EDU.");
 
 type SearchParams = {
   subject?: string;

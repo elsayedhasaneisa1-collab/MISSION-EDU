@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict UJ4KWPsaT6GgZ5t1xBglHSyftIgvPQfnqkJOfFmBAopx4fl4tr6gxdLnxQ09kdB
+\restrict SZf02IgrdgrOfyg7u4275REMaKDlzUMDyBfvOjSscFkiahZmTgG6NSehRuoS4m9
 
 -- Dumped from database version 15.19 (Debian 15.19-0+deb12u1)
 -- Dumped by pg_dump version 15.19 (Debian 15.19-0+deb12u1)
@@ -17,6 +17,20 @@ SET check_function_bodies = false;
 SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
+
+--
+-- Name: public; Type: SCHEMA; Schema: -; Owner: -
+--
+
+-- *not* creating schema, since initdb creates it
+
+
+--
+-- Name: SCHEMA public; Type: COMMENT; Schema: -; Owner: -
+--
+
+COMMENT ON SCHEMA public IS '';
+
 
 SET default_tablespace = '';
 
@@ -189,6 +203,13 @@ CREATE INDEX posts_kind_idx ON public.posts USING btree (kind);
 
 
 --
+-- Name: posts_moderation_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX posts_moderation_idx ON public.posts USING btree (moderation_status, created_at);
+
+
+--
 -- Name: posts_student_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -331,5 +352,5 @@ ALTER TABLE ONLY public.sessions
 -- PostgreSQL database dump complete
 --
 
-\unrestrict UJ4KWPsaT6GgZ5t1xBglHSyftIgvPQfnqkJOfFmBAopx4fl4tr6gxdLnxQ09kdB
+\unrestrict SZf02IgrdgrOfyg7u4275REMaKDlzUMDyBfvOjSscFkiahZmTgG6NSehRuoS4m9
 

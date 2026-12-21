@@ -1,13 +1,10 @@
-import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { AuthForm } from "@/components/auth/AuthForm";
 import { LogoImage } from "@/components/brand/LogoImage";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
 
-export const metadata: Metadata = {
-  title: "إنشاء حساب طالب",
-  description: "أنشئ حسابك على MISSION EDU باستخدام اسمك ورقم موبايلك ومحافظتك واسم المستخدم وكلمة المرور.",
-};
+export const metadata = pageMeta("إنشاء حساب طالب", "أنشئ حسابك على MISSION EDU باستخدام اسمك ورقم موبايلك ومحافظتك واسم المستخدم وكلمة المرور.");
 
 export default function RegisterPage() {
   return (

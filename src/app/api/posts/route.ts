@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSeed, getBoardStats, getFeed, getSubjectsInUse, getTopStudents, createPost } from "@/db/queries";
 import { getSessionStudentId } from "@/lib/session";
-import { assertSameOrigin, clientKey, rateLimit } from "@/lib/api-security";
+import { assertSameOrigin, clientKey, rateLimit, readJsonLimited } from "@/lib/api-security";
 import { parseYouTubeId } from "@/lib/utils";
 import type { PostKind } from "@/db/schema";
 
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
     kindParam === "lesson" || kindParam === "request" ? kindParam : "all";
   const subject = url.searchParams.get("subject") ?? undefined;
   const grade = url.searchParams.get("grade") ?? undefined;
-  const q = url.searchParams.get("q") ?? undefined;
+  const q = (url.searchParams.get("q") ?? "").slice(0, 80) || undefined;
 
   await ensureSeed();
 
@@ -71,7 +71,7 @@ export async function POST(req: Request) {
 
   let payload: CreateBody;
   try {
-    payload = (await req.json()) as CreateBody;
+    payload = (await readJsonLimited(req)) as CreateBody;
   } catch {
     return NextResponse.json({ error: "بيانات مش مفهومة" }, { status: 400 });
   }
@@ -109,7 +109,7 @@ export async function POST(req: Request) {
     tags: Array.isArray(payload.tags) ? payload.tags.filter(Boolean).slice(0, 6) : [],
   });
 
-  return NextResponse.json({ ok: true, post }, { status: 201 });
+  return NextResponse.json({ ok: true, post: { ...post, youtubeUrl: null } }, { status: 201 });
 }
 
 

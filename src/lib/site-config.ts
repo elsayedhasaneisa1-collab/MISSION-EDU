@@ -76,7 +76,6 @@ export const siteConfig = {
       { label: "لوحة الطلاب", href: "/board" },
       { label: "الخدمات", href: "/#services" },
       { label: "المميزات", href: "#features" },
-      { label: "آراء الطلاب", href: "#voices" },
     ] satisfies NavLink[],
     boardHref: "/board",
     ctaLabel: "اعمل حساب مجاناً",
@@ -474,7 +473,6 @@ export const siteConfig = {
           { label: "الخدمات", href: "/#services" },
           { label: "إزاي بنشتغل", href: "/#how" },
           { label: "المسارات الدراسية", href: "/learn" },
-          { label: "الهوية البصرية", href: "/#preview" },
         ],
       },
       {

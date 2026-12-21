@@ -83,5 +83,11 @@ export const Zap = makePngIcon("Zap");
 export const Globe = makePngIcon("Globe");
 export const House = makePngIcon("House");
 export const UserRound = makePngIcon("UserRound");
+export const ShieldCheck = makePngIcon("ShieldCheck");
+export const CircleX = makePngIcon("CircleX");
+export const TriangleAlert = makePngIcon("TriangleAlert");
+export const Info = makePngIcon("Info");
+export const Download = makePngIcon("Download");
+export const RefreshCw = makePngIcon("RefreshCw");
 
 export type LucideIcon = ComponentType<CompatibleIconProps>;

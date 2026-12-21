@@ -104,6 +104,7 @@ export const posts = pgTable(
     index("posts_subject_idx").on(t.subject),
     index("posts_created_idx").on(t.createdAt),
     index("posts_student_idx").on(t.studentId),
+    index("posts_moderation_idx").on(t.moderationStatus, t.createdAt),
   ],
 );
 

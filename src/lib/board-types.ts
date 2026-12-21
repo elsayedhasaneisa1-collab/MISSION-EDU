@@ -19,6 +19,7 @@ export type FeedReply = {
 };
 
 export type FeedPost = Post & {
+  hasVideo?: boolean;
   author: FeedAuthor;
   likes: number;
   saves: number;

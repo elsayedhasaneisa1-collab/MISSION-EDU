@@ -109,10 +109,10 @@ export function Services() {
               </p>
               <div className="mt-3 flex items-center gap-2">
                 <span className="rounded-full border-2 border-ink bg-lime px-2.5 py-0.5 text-[11.5px] font-extrabold text-ink">
-                  ١٢٤ إعجاب
+                  إعجاب وحفظ
                 </span>
                 <span className="rounded-full border-2 border-ink bg-paper px-2.5 py-0.5 text-[11.5px] font-extrabold text-ink">
-                  ١٨ تعليق
+                  تعليقات
                 </span>
               </div>
             </div>

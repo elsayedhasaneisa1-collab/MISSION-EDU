@@ -21,6 +21,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Avatar, PostCard } from "@/components/board/PostCard";
 import { AuthForm } from "@/components/auth/AuthForm";
+import { useToast } from "@/components/ui/ToastProvider";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { siteConfig } from "@/lib/site-config";
@@ -361,16 +362,13 @@ export function BoardClient({
     (autoJoin || autoPublish) && !initialMe ? "auth" : autoPublish ? "publish" : null,
   );
   const [publishKind, setPublishKind] = useState<"lesson" | "request">("lesson");
-  const [toast, setToast] = useState<{ msg: string; tone: "lime" | "vermilion" } | null>(null);
+  const toaster = useToast();
+  const setToast = (t: { msg: string; tone: "lime" | "vermilion" }) =>
+    toaster.notify({ type: t.tone === "lime" ? "success" : "error", message: t.msg });
   const reduce = useReducedMotion();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const filtersRef = useRef<Filters>(initialFilters);
 
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3600);
-    return () => clearTimeout(t);
-  }, [toast]);
 
   useEffect(
     () => () => {
@@ -398,10 +396,10 @@ export function BoardClient({
       setSubjects(res.data.subjects);
       setTop(res.data.top);
     } else {
-      setToast({ msg: res.error ?? "مقدرناش نجيب المنشورات", tone: "vermilion" });
+      toaster.notify({ type: "error", message: res.error ?? "مقدرناش نجيب المنشورات" });
     }
     setLoading(false);
-  }, []);
+  }, [toaster]);
 
   const applyFilters = useCallback(
     (patch: Partial<Filters>) => {
@@ -423,8 +421,8 @@ export function BoardClient({
 
   const requireAuth = useCallback(() => {
     setModal("auth");
-    notify("اعمل حساب أو سجّل دخول الأول عشان تتفاعل", "vermilion");
-  }, []);
+    toaster.notify({ type: "warning", message: "اعمل حساب أو سجّل دخول الأول عشان تتفاعل" });
+  }, [toaster]);
 
   const patchPost = (id: string, patch: Partial<FeedPost>) =>
     setItems((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
@@ -941,25 +939,6 @@ export function BoardClient({
         />
       </Modal>
 
-      {/* التنبيهات */}
-      <AnimatePresence>
-        {toast ? (
-          <motion.div
-            initial={reduce ? { opacity: 1 } : { opacity: 0, y: 20, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12 }}
-            transition={{ type: "spring", stiffness: 240, damping: 22 }}
-            className={cn(
-              "fixed bottom-5 left-1/2 z-[80] lg:bottom-5 w-[min(92vw,420px)] -translate-x-1/2 rounded-card border-[3px] border-ink px-4 py-3 text-center font-extrabold shadow-pop",
-              toast.tone === "lime" ? "bg-lime text-ink" : "bg-vermilion text-ink",
-            )}
-            role="status"
-            aria-live="polite"
-          >
-            {toast.msg}
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
     </div>
   );
 }

@@ -13,7 +13,7 @@ export const OWNER_NAME = process.env.OWNER_NAME?.trim() || "EL-sayed Hasan";
  * يضمن وجود حساب المالك. كلمة المرور تُقرأ من OWNER_PASSWORD فقط على الخادم.
  * سكربت database/reset.sql ينشئ المالك أيضاً بهاش كلمة المرور المطلوبة.
  */
-export async function ensureOwnerAccount(): Promise<Student | null> {
+async function ensureOwnerAccountOnce(): Promise<Student | null> {
   const byEmail = await db.select().from(students).where(eq(students.email, OWNER_EMAIL)).limit(1);
   if (byEmail[0]) {
     if (byEmail[0].role === "owner") return byEmail[0];
@@ -48,4 +48,14 @@ export async function ensureOwnerAccount(): Promise<Student | null> {
 
   await db.insert(students).values(row);
   return row;
+}
+
+let ownerCache: Student | null = null;
+
+/** يفحص/ينشئ المالك مرة واحدة لكل عملية سيرفر، عشان ما نضربش الداتابيز في كل طلب. */
+export async function ensureOwnerAccount(): Promise<Student | null> {
+  if (ownerCache) return ownerCache;
+  const owner = await ensureOwnerAccountOnce();
+  if (owner) ownerCache = owner;
+  return owner;
 }

@@ -5,16 +5,14 @@ import {
   Bookmark,
   CircleCheck,
   CircleHelp,
-  ExternalLink,
   Heart,
   MessageCircle,
-  Play,
   Send,
   Sparkles,
   Video,
 } from "lucide-react";
-import { SocialIcon } from "@/components/brand/SocialIcon";
-import { cn, timeAgoAr, youtubeEmbedUrl, youtubeWatchUrl } from "@/lib/utils";
+import { ProtectedYouTubePlayer } from "@/components/video/ProtectedYouTubePlayer";
+import { cn, timeAgoAr } from "@/lib/utils";
 import type { FeedAuthor, FeedPost } from "@/lib/board-types";
 import { TONE_CLASS } from "@/lib/board-types";
 
@@ -55,7 +53,6 @@ export function PostCard({
   onToggleStatus: (postId: string, status: "open" | "solved") => Promise<boolean>;
   onRequireAuth: () => void;
 }) {
-  const [showVideo, setShowVideo] = useState(false);
   const [showReplies, setShowReplies] = useState(false);
   const [replyBody, setReplyBody] = useState("");
   const [replyUrl, setReplyUrl] = useState("");
@@ -65,6 +62,7 @@ export function PostCard({
   const isLesson = post.kind === "lesson";
   const isOwner = me?.id === post.author.id;
   const solved = post.status === "solved";
+  const hasVideo = Boolean(post.hasVideo ?? post.videoId);
 
   const guard = () => {
     if (!me) {
@@ -90,11 +88,10 @@ export function PostCard({
   return (
     <article
       className={cn(
-        "flex h-full flex-col gap-3.5 rounded-card border-[3px] border-ink bg-paper p-4 shadow-pop sm:p-5",
+        "flex h-full min-w-0 flex-col gap-3.5 rounded-card border-[3px] border-ink bg-paper p-4 shadow-pop sm:p-5",
         solved && "bg-butter/60",
       )}
     >
-      {/* رأس البطاقة */}
       <header className="flex flex-wrap items-center gap-2">
         <span
           className={cn(
@@ -120,17 +117,10 @@ export function PostCard({
         <span className="mr-auto text-[11.5px] font-bold text-ink/62">{timeAgoAr(post.createdAt)}</span>
       </header>
 
-      {/* العنوان */}
-      <h3 className="font-lalezar text-[21px] leading-snug text-ink">{post.title}</h3>
+      <h3 className="break-words font-lalezar text-[21px] leading-snug text-ink">{post.title}</h3>
 
-      {/* التفاصيل */}
-      <div>
-        <p
-          className={cn(
-            "whitespace-pre-line text-[14px] leading-[1.95] text-ink/80",
-            !expanded && "line-clamp-3",
-          )}
-        >
+      <div className="min-w-0">
+        <p className={cn("whitespace-pre-line break-words text-[14px] leading-[1.95] text-ink/80", !expanded && "line-clamp-3")}>
           {post.body}
         </p>
         {post.body.length > 150 ? (
@@ -144,56 +134,27 @@ export function PostCard({
         ) : null}
       </div>
 
-      {/* الفيديو */}
-      {isLesson && post.videoId ? (
-        <div className="overflow-hidden rounded-btn border-2 border-ink bg-ink">
-          {showVideo ? (
-            <div className="aspect-video w-full">
-              <iframe
-                src={youtubeEmbedUrl(post.videoId)}
-                title={post.title}
-                className="h-full w-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                loading="lazy"
-              />
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowVideo(true)}
-              className="group flex w-full items-center gap-3 bg-cobalt px-4 py-4 text-right"
-            >
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-ink bg-cream transition-transform group-hover:scale-105">
-                <Play className="mr-[-2px] h-5 w-5 fill-vermilion text-vermilion" strokeWidth={2} />
-              </span>
-              <span className="min-w-0">
-                <span className="block font-lalezar text-[16px] text-cream">اتفرج على الشرح جوه المنصة</span>
-                <span className="block truncate text-[12px] font-bold text-lime">
-                  مشغل يوتيوب مدمج · من غير ما تسيب اللوحة
-                </span>
-              </span>
-            </button>
-          )}
-        </div>
+      {isLesson && hasVideo ? (
+        <ProtectedYouTubePlayer
+          hasVideo={hasVideo}
+          videoId={post.videoId}
+          signedIn={Boolean(me)}
+          title={post.title}
+          onRequireAuth={onRequireAuth}
+        />
       ) : null}
 
-      {/* الوسوم */}
       {post.tags.length > 0 ? (
         <ul className="flex flex-wrap gap-1.5">
           {post.tags.map((tag) => (
-            <li
-              key={tag}
-              className="rounded-full border-2 border-ink/25 bg-cream px-2.5 py-0.5 text-[11.5px] font-bold text-ink/70"
-            >
+            <li key={tag} className="rounded-full border-2 border-ink/25 bg-cream px-2.5 py-0.5 text-[11.5px] font-bold text-ink/70">
               #{tag}
             </li>
           ))}
         </ul>
       ) : null}
 
-      {/* صاحب المنشور */}
-      <div className="flex items-center gap-3 rounded-btn border-2 border-ink/15 bg-cream p-2.5">
+      <div className="flex min-w-0 items-center gap-3 rounded-btn border-2 border-ink/15 bg-cream p-2.5">
         <Avatar author={post.author} size={42} />
         <div className="min-w-0">
           <p className="truncate font-lalezar text-[16px] leading-tight text-ink">{post.author.name}</p>
@@ -207,7 +168,6 @@ export function PostCard({
         </span>
       </div>
 
-      {/* أشرطة التفاعل */}
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t-2 border-dashed border-ink/20 pt-3.5">
         <button
           type="button"
@@ -245,24 +205,11 @@ export function PostCard({
           {post.replyCount} رد
         </button>
 
-        {post.videoId ? (
-          <a
-            href={youtubeWatchUrl(post.videoId)}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="press-pop ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-full border-2 border-ink bg-paper px-3.5 text-[13px] font-extrabold text-ink shadow-pop-sm hover:bg-butter"
-          >
-            <SocialIcon id="youtube" size={16} />
-            يوتيوب
-            <ExternalLink className="h-3.5 w-3.5" strokeWidth={2.2} />
-          </a>
-        ) : null}
-
         {isOwner && !isLesson ? (
           <button
             type="button"
             onClick={() => onToggleStatus(post.id, solved ? "open" : "solved")}
-            className="press-pop inline-flex min-h-[40px] items-center gap-1.5 rounded-full border-2 border-ink bg-ink px-3.5 text-[13px] font-extrabold text-lime shadow-pop-sm"
+            className="press-pop ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-full border-2 border-ink bg-ink px-3.5 text-[13px] font-extrabold text-lime shadow-pop-sm"
           >
             <CircleCheck className="h-4 w-4" strokeWidth={2.3} />
             {solved ? "ارجعه مفتوح" : "علّمه كمحلول"}
@@ -270,9 +217,8 @@ export function PostCard({
         ) : null}
       </div>
 
-      {/* الردود */}
       {showReplies ? (
-        <div className="flex flex-col gap-3 rounded-btn border-2 border-ink/15 bg-cream p-3">
+        <div className="flex min-w-0 flex-col gap-3 rounded-btn border-2 border-ink/15 bg-cream p-3">
           {post.replies.length === 0 ? (
             <p className="text-[13px] font-bold text-ink/60">
               لسه مفيش ردود.. كون أول واحد يساعد {isLesson ? "ويشكر صاحب الشرح" : "زميلك"}.
@@ -282,12 +228,9 @@ export function PostCard({
               {post.replies.map((reply) => (
                 <li
                   key={reply.id}
-                  className={cn(
-                    "rounded-btn border-2 p-3",
-                    reply.isAccepted ? "border-ink bg-lime" : "border-ink/15 bg-paper",
-                  )}
+                  className={cn("min-w-0 rounded-btn border-2 p-3", reply.isAccepted ? "border-ink bg-lime" : "border-ink/15 bg-paper")}
                 >
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <Avatar author={reply.author} size={30} />
                     <div className="min-w-0">
                       <p className="truncate text-[13px] font-extrabold text-ink">{reply.author.name}</p>
@@ -308,19 +251,18 @@ export function PostCard({
                       </button>
                     ) : null}
                   </div>
-                  <p className="mt-2 whitespace-pre-line text-[13.5px] leading-[1.9] text-ink/85">
-                    {reply.body}
-                  </p>
+                  <p className="mt-2 whitespace-pre-line break-words text-[13.5px] leading-[1.9] text-ink/85">{reply.body}</p>
                   {reply.videoId ? (
-                    <a
-                      href={youtubeWatchUrl(reply.videoId)}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="mt-2 inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-vermilion px-3 py-1 text-[12px] font-extrabold text-ink"
-                    >
-                      <SocialIcon id="youtube" size={14} />
-                      فيديو مرفق بالرد
-                    </a>
+                    <div className="mt-2">
+                      <ProtectedYouTubePlayer
+                        hasVideo
+                        videoId={reply.videoId}
+                        signedIn={Boolean(me)}
+                        title="فيديو مرفق بالرد"
+                        compact
+                        onRequireAuth={onRequireAuth}
+                      />
+                    </div>
                   ) : null}
                 </li>
               ))}
@@ -341,7 +283,7 @@ export function PostCard({
                 onChange={(e) => setReplyUrl(e.target.value.slice(0, 200))}
                 placeholder="رابط يوتيوب اختياري للرد"
                 dir="ltr"
-                className="min-h-[42px] flex-1 rounded-btn border-2 border-ink bg-paper px-3 text-[16px] font-medium text-ink outline-none sm:text-[13px] placeholder:text-ink/62"
+                className="min-h-[42px] min-w-0 flex-1 rounded-btn border-2 border-ink bg-paper px-3 text-[16px] font-medium text-ink outline-none sm:text-[13px] placeholder:text-ink/62"
               />
               <button
                 type="button"

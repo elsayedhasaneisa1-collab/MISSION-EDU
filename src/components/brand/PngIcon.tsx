@@ -68,6 +68,12 @@ export const PNG_ICON_NAMES = [
   "Globe",
   "House",
   "UserRound",
+  "ShieldCheck",
+  "CircleX",
+  "TriangleAlert",
+  "Info",
+  "Download",
+  "RefreshCw",
 ] as const;
 
 export type PngIconName = (typeof PNG_ICON_NAMES)[number];

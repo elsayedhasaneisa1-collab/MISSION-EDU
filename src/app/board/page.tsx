@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { BoardClient } from "@/components/board/BoardClient";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
@@ -14,11 +14,7 @@ import type { PostKind } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "لوحة الطلاب",
-  description:
-    "شروحات يوتيوب وطلبات مساعدة من طلاب الثانوية العامة لبعضهم — دوّر، فلتر، اتفاعل، وانشر شرحك.",
-};
+export const metadata = pageMeta("لوحة الطلاب", "شروحات يوتيوب وطلبات مساعدة من طلاب الثانوية العامة لبعضهم — دوّر، فلتر، اتفاعل، وانشر شرحك.");
 
 type SearchParams = {
   kind?: string;

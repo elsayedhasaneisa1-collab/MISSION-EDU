@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireOwner } from "@/lib/session";
-import { assertSameOrigin, clientKey, rateLimit } from "@/lib/api-security";
+import { assertSameOrigin, clientKey, rateLimit, readJsonLimited } from "@/lib/api-security";
 import { deleteSocialLink, toggleSocialLink, upsertSocialLink } from "@/db/social";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
 
   let body: { action?: string; id?: string; platform?: string; label?: string; url?: string; isActive?: boolean };
   try {
-    body = await req.json();
+    body = await readJsonLimited(req);
   } catch {
     return NextResponse.json({ error: "بيانات غير صحيحة" }, { status: 400 });
   }

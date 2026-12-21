@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { LegalPage } from "@/components/site/LegalPage";
 
-export const metadata: Metadata = { title: "شروط الاستخدام" };
+export const metadata = pageMeta("شروط الاستخدام");
 
 export default function TermsPage() {
   return (

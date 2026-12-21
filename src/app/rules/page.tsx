@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { LegalPage } from "@/components/site/LegalPage";
 
-export const metadata: Metadata = { title: "قواعد النشر" };
+export const metadata = pageMeta("قواعد النشر");
 
 export default function RulesPage() {
   return (
